@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SaveMemoir Studio</title>
+<link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+<header><b>✦　SaveMemoir <em>Studio</em></b><span>●　仅本机　 /　 v0.1</span></header>
+<main>
+<form>
+<h2>01　装入存档</h2>
+<label class="drop" id="save"><strong>＋　拖入主存档或点击选择</strong><small>无后缀文件、XML 或 ZIP　·　80 MB</small><input type="file" hidden></label>
+<button type="button" id="demo">✧　一键载入星露谷三年样书</button>
+<div id="summary"></div>
+<h2>02　记忆截图 <button type="button" id="clear">清空</button></h2>
+<label class="drop" id="photos">＋　拖入截图，可多选<small>PNG / JPEG / WebP　·　每张 20 MB</small><input type="file" multiple accept="image/png,image/jpeg,image/webp" hidden></label>
+<small id="count"></small>
+<h2>03　编排书稿</h2>
+<label>文风<select name="style"><option value="pastoral">田园手账</option><option value="chronicle">史诗编年史</option><option value="archival">星露谷考据档案</option></select></label>
+<label>语言<select name="lang"><option value="zh">中文</option><option value="en">English</option></select></label>
+<label>主题<select name="theme"><option value="parchment">羊皮手账</option><option value="midnight">星夜典藏</option></select></label>
+<details><summary>可选 AI 史官润色</summary>
+<p>启用后，事实清单与事件会发送到所选服务，可能产生费用。请仅使用可信地址。</p>
+<select name="ai_provider"><option value="">关闭 · 离线写作</option><option value="openai">OpenAI 兼容</option><option value="gemini">Gemini</option></select>
+<input name="ai_base_url" placeholder="API Base URL（可选）" autocomplete="off">
+<input name="ai_model" placeholder="模型（可选）">
+<input name="ai_api_key" type="password" placeholder="API Key · 仅本次使用" autocomplete="off">
+</details>
+<button id="generate" disabled>生成回忆录　→</button>
+<div class="exports" hidden><a href="/api/export-html" download>单文件 HTML ↓</a><a href="/api/export-zip" download>静态站点 ZIP ↓</a></div>
+</form>
+<section>
+<div class="toolbar"><span role="status">等待装入存档</span><a hidden id="full" href="/preview/" target="_blank" rel="noopener">新窗口打开 ↗</a></div>
+<div class="paper">
+<div id="empty">
+<svg viewBox="0 0 320 215" aria-hidden="true">
+<circle cx="160" cy="98" r="84" fill="#f0d8a0"/>
+<path fill="#d88049" d="M127 77a33 33 0 1 1 66 0Z"/>
+<path fill="#76968a" d="M76 99L110 60 142 87 162 68 180 82 209 50 245 101V155H76"/>
+<path fill="#335c4c" d="M57 91Q104 76 174 113Q225 74 263 96V166H57"/>
+<path fill="#fbf3df" stroke="#305346" stroke-width="4" d="M19 105Q90 82 160 121Q230 82 301 105V193Q229 173 160 206Q90 173 19 193Z"/>
+<path stroke="#ad7a42" fill="none" stroke-width="2" d="M160 121V202M37 125Q88 112 141 138M37 143Q88 130 141 156M37 161Q88 148 141 174M179 138Q232 112 283 125M179 156Q232 130 283 143M179 174Q232 148 283 161"/>
+</svg>
+<h1>让存档，成为一本书</h1><p>装入农场存档，或从青溪农场的三年往事开始。</p>
+</div>
+<iframe hidden title="回忆录预览"></iframe>
+</div>
+</section>
+</main>
+<script src="/studio.js"></script>
+</body></html>

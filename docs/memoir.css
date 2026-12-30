@@ -1,0 +1,88 @@
+*{box-sizing:border-box}
+:root{scroll-padding-top:80px}
+body{--page:#faf4e4;--ink:#243f37;--green:#245c4b;--accent:#ae512f;--rule:#d9cba9;--card:#fffaf0;--gold:#a57d40;margin:0;background:radial-gradient(#9e815518 .7px,transparent .9px) 0 0/5px 5px,var(--page);color:var(--ink);font:16px/1.75 Georgia,"Songti SC",SimSun,serif;overflow-wrap:anywhere}
+body[data-theme=midnight]{--page:#141e30;--ink:#eee5ce;--green:#a8cfbd;--accent:#edae76;--rule:#47536a;--card:#1e2b40;--gold:#deb679;color-scheme:dark}
+header,nav,#tools,.tags,.controls,.metrics{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+header{position:sticky;top:0;z-index:5;justify-content:space-between;padding:12px 4%;background:var(--page);border-bottom:1px solid var(--rule)}
+strong{font-size:19px;letter-spacing:1px}
+a,small,button,.events,.panel,.tags,aside,table,.ring{font:14px/1.65 system-ui,sans-serif}
+a{color:inherit;text-decoration:none;padding:3px 7px}
+a:hover{color:var(--accent)}
+button{cursor:pointer;background:transparent;padding:6px 14px;border:1px solid var(--rule);border-radius:30px;color:var(--green)}
+button:hover,button.active{color:var(--page);background:var(--green)}
+small{display:block;color:var(--accent);letter-spacing:.1em;font-size:12px}
+main{max-width:1120px;margin:auto;padding:36px 4% 100px}
+.cover{text-align:center;border:1px solid var(--gold);outline:1px solid var(--rule);outline-offset:-8px;padding:56px 0 24px}
+.cover small{letter-spacing:.19em}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{line-height:1.3;color:var(--green);font-family:Georgia,"Songti SC",SimSun,serif}
+h1{font-size:clamp(42px,7vw,88px);letter-spacing:.09em;margin:.25em 0}
+h2{font-size:clamp(30px,5vw,54px);margin:14px 0 32px}
+h3{font-size:clamp(21px,3vw,30px);margin:24px 0 15px}
+.cover h3{font-size:19px;letter-spacing:.1em;font-weight:400;margin:0}
+svg{display:block;width:100%}
+.valley{margin:20px auto;width:calc(100% - 16px)}
+.metrics{margin:28px auto;gap:0}
+.metrics div{width:31%;border-right:1px solid var(--rule)}
+.metrics div:last-child{border:0}
+.metrics b{font-size:clamp(17px,3vw,31px);font-weight:400}
+.tags span{border:1px solid var(--rule);padding:4px 12px;color:var(--gold);font-size:13px}
+.prose{max-width:720px;margin:28px auto;font-size:clamp(17px,2vw,20px);line-height:2;text-align:justify;white-space:pre-line}
+.cover .prose{max-width:min(80%,720px)}
+section{border-top:1px solid var(--gold);margin-top:76px;padding-top:48px}
+.chapter{margin-top:48px;border-top:1px solid var(--rule);padding-top:28px}
+.chapter h3{margin-top:8px}
+.panel,aside,.grid button{background:var(--card);border:1px solid var(--rule);padding:18px;border-radius:4px}
+.panel h3{margin-top:0}
+.columns,.split{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:30px;margin:24px 0}
+.events{border-left:1px solid var(--gold);padding-left:20px}
+.events div{padding:0 0 14px;position:relative}
+.events div:before{content:"✦";position:absolute;left:-26px;color:var(--gold);background:var(--page)}
+.events span{margin-left:8px}
+.gallery button{display:block;background:#fffdf5;color:#413923;border-radius:0;padding:10px;box-shadow:0 8px 20px #241d1326;transform:rotate(1deg);margin:8px auto 28px}
+.gallery button:hover{transform:rotate(-1deg)}
+img{width:100%}
+dialog{max-width:95vw;border:none;background:var(--page);color:var(--ink)}
+dialog::backdrop{background:#081115da}
+dialog button{position:absolute;right:18px;background:var(--page)}
+dialog img{max-height:80vh;object-fit:contain}
+.split{grid-template-columns:minmax(0,3fr) minmax(180px,1fr);gap:16px}
+.controls{justify-content:flex-start;margin:18px 0}
+.viewport{overflow:auto;max-height:78vh;border:5px solid var(--card)}
+.map{background:radial-gradient(#cec983 10%,transparent 13%) 0 0/12px 12px,#d5d999}
+text{text-anchor:middle;fill:var(--ink);font-family:system-ui,sans-serif}
+.map text{fill:#293f31;font-weight:bold}
+.chart text{font-size:13px}
+[role=button]{cursor:pointer}
+.map g:focus,.map g:focus-visible,.sky g:focus,.sky g:focus-visible{outline:none}
+.map g:hover{filter:brightness(1.14)}
+.map g.selected,.map g:focus-visible{filter:drop-shadow(0 0 .3px #fff8df) drop-shadow(0 0 .75px #ae512f) brightness(1.12)}
+.sky{background:radial-gradient(ellipse at center,#284b54,#142336 72%);border-radius:6px}
+.sky text{fill:#fff1cd}
+.sky .selected circle,.sky g[role]:hover circle{stroke:white;stroke-width:2}
+.sky .selected{filter:drop-shadow(0 0 6px #ffad66)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:22px 0}
+.grid button:hover{background:var(--green)}
+progress{display:block;width:100%;height:8px;accent-color:var(--accent);margin:10px 0}
+.ring{text-align:center}
+.ring svg{max-width:160px;margin:auto}
+table{width:100%;margin:26px 0;border-collapse:collapse}
+th,td{border-bottom:1px solid var(--rule);padding:7px;text-align:left}
+td{text-align:right}
+@media(max-width:800px){
+ header{gap:4px;padding:8px 3%}nav{order:3;width:100%;gap:2px}nav a{font-size:12px}
+ .columns,.split{grid-template-columns:100%}.cover{padding-top:36px}
+ .metrics small,.cover small{font-size:10px}.tags{gap:4px}.tags span{padding:3px 6px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ring:last-child{grid-column:1/-1}
+ .viewport{max-height:62vh}.controls{gap:5px}button{padding:5px 10px}
+}
+@page{size:A4;margin:18mm}
+@media print{
+ body,body[data-theme]{--page:white;--card:white;--ink:#243f37;--green:#245c4b;--rule:#d9cba9;--accent:#95492c;--gold:#986f35;color-scheme:light;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ main{padding:0}header,.controls,dialog,#end button{display:none}
+ section,.chapter+.chapter{break-before:page;margin-top:0;padding-top:20px}
+ .panel,aside,.events div,.grid>*,.gallery button,tr,.split,.ring,.cover{break-inside:avoid}
+ h2,h3{break-after:avoid}.viewport{overflow:visible;max-height:none}.map{width:100%!important}.map g{display:inline!important}
+ .split{grid-template-columns:3fr 1fr}.columns{grid-template-columns:1fr 1fr}.grid{grid-template-columns:repeat(4,1fr)}
+ .prose{font-size:12pt}.gallery button{transform:none;box-shadow:none}
+}

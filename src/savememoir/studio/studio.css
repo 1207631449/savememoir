@@ -1,0 +1,32 @@
+*{box-sizing:border-box}
+body{margin:0;color:#264e43;background:#ebe9df;font:14px/1.6 system-ui,sans-serif}
+header,.toolbar,label,.exports{display:flex;align-items:center;justify-content:space-between;gap:8px}
+[hidden]{display:none!important}
+header{height:62px;background:#173f35;color:#fff8df;padding:0 3%}
+header b{font:24px Georgia}em{font-size:18px;color:#efc589}header span{font-size:12px;color:#c8dcc8}
+main{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 62px)}
+form{padding:8px 24px 26px;background:#fffdf6;overflow:auto;border-right:1px solid #d5d1bf}
+h2{font-size:15px;margin:18px 0 8px}
+.drop{display:block;text-align:center;padding:14px 4px;border:dashed 1px #739183;background:#f1f5eb;border-radius:8px;cursor:pointer}
+.drop:hover,.over{background:#e0ebd4}
+small{display:block;color:#69796c;margin-top:3px}
+#clear{float:right;padding:0;border:0;width:auto;background:none;font-size:12px}
+label{margin:7px 0}
+button,select,input,a{font:inherit;color:inherit;border-radius:6px;border:1px solid #b8c6b6;background:#fffdf6;padding:7px 10px;cursor:pointer}
+button,input{width:100%}select{width:72%}details>*{margin:6px 0;width:100%}
+#demo{color:#985230;border-color:#dfc2a4;background:#fff8ea}
+#summary{margin-top:8px;font-size:13px}
+summary{cursor:pointer}
+#generate{background:#205646;color:white;padding:12px;font-weight:bold;margin:12px 0;border:none}
+button:hover,a:hover{filter:brightness(.93)}
+button:disabled{opacity:.5;cursor:default}
+a{text-decoration:none;text-align:center;font-size:13px;flex:1}
+section{display:flex;flex-direction:column;padding:0 3% 24px;min-width:0;min-height:0}
+.toolbar{min-height:54px;font-size:13px}
+.toolbar a{flex:none}
+.paper{background:#faf5e7;flex:1;box-shadow:0 4px 22px #2d392515;display:grid;place-items:center;min-height:0;border:1px solid #d3c9af}
+#empty{text-align:center;padding:20px}
+svg{width:230px;max-width:70%}
+h1{font: bold clamp(22px,3vw,38px) SimSun,serif;letter-spacing:.06em}
+iframe{width:100%;height:100%;border:0}
+@media(max-width:760px){main{display:block;height:auto}section{height:90vh}header b{font-size:18px}}
