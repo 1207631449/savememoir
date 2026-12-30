@@ -204,11 +204,12 @@ function mapPage() {
       if(item.detail) el(card,"small","ID · "+item.detail);
     }
   }
+  const preferred=farm.buildings.find(b=>b.animals.length)||farm.buildings.find(b=>b.building_type!=="Shipping Bin")||farm.buildings[0]||farm.tiles[0];
   let firstGroup=null;
   for(const item of [...farm.tiles,...farm.buildings]) {
     const {x,y,kind:k}=item;
     const g=svg(plot,"g",{"data-layer":layers[k]||"building",transform:"translate("+x+" "+y+")"});
-    if(!k&&!firstGroup) firstGroup=g;
+    if(item===preferred) firstGroup=g;
     const rect=(x,y,width,height,fill,rx=.1)=>svg(g,"rect",{x,y,width,height,fill,rx});
     const dot=(cx,cy,r,fill)=>svg(g,"circle",{cx,cy,r,fill});
     if(!k) {
@@ -237,14 +238,13 @@ function mapPage() {
     interactive(g,()=>detail(item,g),(item.display_name||item.label)+" · "+x+","+y,!k);
     g.onmouseenter=()=>detail(item,g);
   }
-  const first=farm.buildings[0]||farm.tiles[0];
-  if(first) detail(first,firstGroup);
+  if(preferred) detail(preferred,firstGroup);
   tags(s,Object.entries(farm.layer_counts).map(([k,v])=>(zh?({building:"建筑",crop:"作物",tree:"树木",fruit_tree:"果树",machine:"加工",sprinkler:"洒水器",chest:"箱子",floor:"步道",grass:"草地",hoedirt:"耕地",clump:"障碍物"})[k]||k:k)+" · "+v));
 }
 function people() {
   const s=section("friends",t("羁绊星图","Constellations of kinship"),"III",t("羁绊","Kinship"));
   const row=el(s,"div","","split");
-  const plot=svg(row,"svg",{viewBox:"-350 -350 700 700",class:"sky"});
+  const plot=svg(row,"svg",{viewBox:"-360 -360 720 720",class:"sky"});
   const card=el(row,"aside");
   const groups=["spouse","inner","friend","acquaintance"];
   tags(s,zh?["Ⅰ 伴侣 / 室友","Ⅱ 挚友 ≥ 8 ♥","Ⅲ 好友 4–7 ♥","Ⅳ 相识 < 4 ♥"]:["Ⅰ Partners","Ⅱ Close ≥ 8 ♥","Ⅲ Friends 4–7 ♥","Ⅳ Acquaintances < 4 ♥"]);
@@ -263,7 +263,7 @@ function people() {
   }
   const wires=svg(plot,"g");
   groups.forEach((tier,i)=>{
-    const r=66+72*i;
+    const r=64+71*i;
     svg(wires,"circle",{r,stroke:"#c3ad73","stroke-dasharray":"2 6",fill:"none"});
     const list=all.filter(n=>n.tier===tier);
     list.forEach((n,j)=>{
@@ -274,7 +274,9 @@ function people() {
       nodes.set(n,g);
       svg(g,"circle",{r:10+n.hearts,fill:"#fbd990",opacity:.13});
       svg(g,"circle",{r:4+n.hearts*.45,fill:i?"#efcb80":"#f69078"});
-      svg(g,"text",{y:26,"font-size":Math.min(14,r*5/list.length/3)},n.display_name);
+      const dense=list.length>16;
+      const ly=dense?(j%2?23:-12):24;
+      svg(g,"text",{y:ly,"font-size":dense?10.5:Math.min(13.5,Math.max(10.5,r*5/list.length/3))},n.display_name);
       interactive(g,()=>show(n),n.display_name);
     });
   });
@@ -324,9 +326,53 @@ function ledger() {
   el(end,"p",book.epilogue,"prose");
   el(end,"small",m.game_name+" "+m.game_version+" · "+m.save_name);
   const table=el(end,"table");
-  const titles={money_current:"现有金币",money_total:"累计收入",daysPlayed:"游玩天数",cropsShipped:"作物出货",stepsTaken:"累计步数",monstersKilled:"击败怪物",questsCompleted:"完成委托",itemsCooked:"烹饪份数",itemsCrafted:"制作数量",timesUnconscious:"昏倒次数",beveragesMade:"饮品产量",cheeseMade:"奶酪产量",preservesMade:"腌制数量",diamondsFound:"钻石",prismaticShardsFound:"五彩碎片",trufflesFound:"松露",basicShipped:"出货种类",fishCaught:"钓鱼种类",archaeologyFound:"古物发现",mineralsFound:"矿物发现",museum:"博物馆相关发现",cookingRecipes:"烹饪配方",craftingRecipes:"制作配方",achievements:"成就数",achievement_ids:"成就编号",favoriteThing:"最爱之物",petType:"宠物偏好",skullCavern:"头骨山洞层数",deepestMine:"最深矿层",goldenWalnutsFound:"金色核桃"};
-  for(const [k,v] of Object.entries({money_current:m.money_current,money_total:m.money_total,...book.collection_summary,...book.stats_summary})) {
-    const tr=el(table,"tr");el(tr,"th",zh&&Object.hasOwn(titles,k)?titles[k]:k);el(tr,"td",Array.isArray(v)?v.join(", "):v);
+  const stats=book.stats_summary||{},col=book.collection_summary||{};
+  const showVal=v=>typeof v==="number"?fmt(v):Array.isArray(v)?v.join(", "):v;
+  const curated=[
+    [t("现有金币","Current gold"),fmt(m.money_current)+" G"],
+    [t("累计收入","Lifetime earnings"),fmt(m.money_total)+" G"],
+    [t("游玩天数","Days played"),stats.daysPlayed],
+    [t("累计步数","Steps taken"),stats.stepsTaken],
+    [t("播种数","Seeds sown"),stats.seedsSown],
+    [t("作物出货","Crops shipped"),stats.cropsShipped],
+    [t("物品出货","Items shipped"),stats.itemsShipped],
+    [t("出货种类","Shipped varieties"),col.basicShipped],
+    [t("钓鱼种类","Fish species caught"),col.fishCaught],
+    [t("累计钓鱼","Total fish caught"),stats.fishCaught],
+    [t("博物馆相关发现","Museum discoveries"),col.museum],
+    [t("古物发现","Artifacts found"),col.archaeologyFound],
+    [t("矿物发现","Minerals found"),col.mineralsFound],
+    [t("烹饪配方","Cooking recipes"),col.cookingRecipes],
+    [t("制作配方","Crafting recipes"),col.craftingRecipes],
+    [t("成就数","Achievements"),col.achievements],
+    [t("饮品产量","Beverages made"),stats.beveragesMade],
+    [t("奶酪产量","Cheese made"),stats.cheeseMade],
+    [t("腌制数量","Preserves made"),stats.preservesMade],
+    [t("松露","Truffles found"),stats.trufflesFound],
+    [t("击败怪物","Monsters slain"),stats.monstersKilled],
+    [t("最深矿层","Deepest mine level"),stats.deepestMine],
+    [t("头骨山洞层数","Skull Cavern depth"),stats.skullCavern],
+    [t("金色核桃","Golden walnuts"),stats.goldenWalnutsFound],
+    [t("钻石","Diamonds found"),stats.diamondsFound],
+    [t("五彩碎片","Prismatic shards"),stats.prismaticShardsFound],
+    [t("完成委托","Quests completed"),stats.questsCompleted],
+    [t("烹饪份数","Items cooked"),stats.itemsCooked],
+    [t("制作数量","Items crafted"),stats.itemsCrafted],
+    [t("昏倒次数","Times passed out"),stats.timesUnconscious],
+    [t("最爱之物","Favorite thing"),stats.favoriteThing],
+    [t("宠物偏好","Pet"),stats.petType],
+  ];
+  const used=new Set(["daysPlayed","stepsTaken","seedsSown","cropsShipped","itemsShipped","fishCaught","beveragesMade","cheeseMade","preservesMade","trufflesFound","monstersKilled","deepestMine","skullCavern","goldenWalnutsFound","diamondsFound","prismaticShardsFound","questsCompleted","itemsCooked","itemsCrafted","timesUnconscious","favoriteThing","petType"]);
+  for(const [labelText,val] of curated) {
+    if(val===undefined||val===null||val==="") continue;
+    const tr=el(table,"tr");el(tr,"th",labelText);el(tr,"td",showVal(val));
+  }
+  const extra=Object.entries(stats).filter(([k,v])=>!used.has(k)&&v!==0&&v!==""&&v!==null&&v!==undefined);
+  if(extra.length) {
+    const det=el(end,"details","","extra-stats");
+    el(det,"summary",t("展开其余原始统计项（"+extra.length+" 项）","Show "+extra.length+" additional raw stats"));
+    const t2=el(det,"table");
+    for(const [k,v] of extra) {const tr=el(t2,"tr");el(tr,"th",k);el(tr,"td",showVal(v));}
   }
   btn(end,t("打印 / 导出 PDF","Print / PDF"),()=>window.print());
 }

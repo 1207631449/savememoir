@@ -45,6 +45,35 @@ class Saves(unittest.TestCase):
         self.assertEqual(b.farm_map.farm_type, "Forest")
         self.assertNotIn("evaluation", [e.id for c in b.chapters for e in c.events])
 
+    def test_real_cloud_156_quirks(self):
+        xml = b"""\xef\xbb\xbf<?xml version="1.0" encoding="utf-8"?><SaveGame xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<player><name>CX</name><farmName>CX1</farmName><catPerson>true</catPerson>
+<fishCaught><item><key><int>128</int></key><value><ArrayOfInt><int>4</int><int>12</int></ArrayOfInt></value></item></fishCaught>
+<friendshipData><item><key><string>Henchman</string></key><value><Friendship><Points>250</Points><Status>Friendly</Status></Friendship></value></item></friendshipData>
+<stats><daysPlayed>269</daysPlayed><fishCaught>1363</fishCaught>
+<specificMonstersKilled><item><key><string>Green Slime</string></key><value><int>99</int></value></item></specificMonstersKilled>
+</stats></player>
+<gameVersion>1.5.6</gameVersion><whichFarm>0</whichFarm><year>3</year><currentSeason>summer</currentSeason><dayOfMonth>17</dayOfMonth>
+<locations><GameLocation xsi:type="Farm">
+<buildings>
+<Building><buildingType>Shipping Bin</buildingType><tileX>71</tileX><tileY>14</tileY><tilesWide>2</tilesWide><tilesHigh>1</tilesHigh></Building>
+<Building><buildingType>Stone Cabin</buildingType><tileX>47</tileX><tileY>15</tileY><tilesWide>5</tilesWide><tilesHigh>3</tilesHigh></Building>
+</buildings>
+<objects><item><key><Vector2><X>10</X><Y>10</Y></Vector2></key><value><Object><name>Tapper</name><bigCraftable>true</bigCraftable></Object></value></item></objects>
+</GameLocation></locations></SaveGame>"""
+        cloud = self.root / "%WinAppDataRoaming%StardewValley_Saves_Mr.CX_363270348"
+        cloud.write_bytes(xml)
+        b = parse_save(cloud, "zh")
+        self.assertEqual(b.collection_summary["fishCaught"], 1)
+        self.assertEqual(b.stats_summary["fishCaught"], 1363)
+        self.assertNotIn("Green Slime", b.stats_summary)
+        self.assertEqual(b.stats_summary["petType"], "猫")
+        self.assertEqual(b.relationships[0].display_name, "哥布林仆从")
+        self.assertEqual(
+            [x.display_name for x in b.farm_map.buildings], ["出货箱", "石屋小屋"]
+        )
+        self.assertEqual(b.farm_map.tiles[0].label, "树液采集器")
+
     def test_current(self):
         self.path.write_bytes(make_save())
         b = parse_save(self.path)

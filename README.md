@@ -59,6 +59,7 @@ python -m savememoir studio
 > **星露谷存档在哪？**
 > - Windows：`%APPDATA%\StardewValley\Saves\<农夫名>_<数字>\`
 > - macOS / Linux：`~/.config/StardewValley/Saves/<农夫名>_<数字>/`
+> - **仅有 Steam 云存档（未安装游戏）**：直接登录 [Steam 星露谷云存档页](https://store.steampowered.com/account/remotestorageapp/?appid=413150) 下载体积最大的主存档文件即可！
 > - Steam 截图：`Steam/userdata/<用户ID>/760/remote/413150/screenshots/`
 
 ### 方式二：命令行 CLI

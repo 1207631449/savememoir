@@ -27,13 +27,43 @@ MB = 1024**2
 LIMIT = 80 * MB
 
 
+SKIP_SUFFIXES = {
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".gif",
+    ".bmp",
+    ".zip",
+    ".json",
+    ".txt",
+    ".md",
+    ".html",
+    ".css",
+    ".js",
+    ".py",
+    ".pdf",
+    ".mp4",
+    ".exe",
+    ".dll",
+    ".bat",
+    ".ps1",
+    ".sh",
+    ".log",
+    ".bak",
+    ".old",
+}
+
+
 def candidate(name):
     p = Path(name)
+    low = p.name.lower()
     return (
         not p.name.startswith(".")
-        and p.suffix.lower() in ("", ".xml")
-        and not p.stem.lower().endswith("_old")
+        and p.suffix.lower() not in SKIP_SUFFIXES
+        and not low.endswith("_old")
         and p.stem.lower() != "savegameinfo"
+        and low != "savegameinfo"
     )
 
 
@@ -162,7 +192,7 @@ def stats_for(root, player):
         for n in source.findall("stats/*"):
             if not len(n):
                 stats[n.tag] = number(n.text)
-            else:
+            elif n.tag in ("Values", "stat_dictionary"):
                 for k, v in pairs(source, "stats/" + n.tag):
                     key = get(k, "string")
                     if key:
@@ -421,9 +451,13 @@ def snapshot(root, filename, lang):
     ledger.building_count = len(book.farm_map.buildings)
     ledger.animal_count = len(book.animals)
     ledger.deepest_mine = num(p, "deepestMineLevel", num(root, "deepestMineLevel"))
+    raw_pet = get(p, "whichPetType")
+    if not raw_pet:
+        cat_flag = get(p, "catPerson").lower()
+        raw_pet = "Cat" if cat_flag == "true" else "Dog" if cat_flag == "false" else ""
     stats.update(
         favoriteThing=get(p, "favoriteThing"),
-        petType=get(p, "whichPetType", get(p, "catPerson")),
+        petType=d.NAMES.get(raw_pet, raw_pet) if zh else raw_pet,
         skullCavern=max(0, ledger.deepest_mine - 120),
         deepestMine=ledger.deepest_mine,
     )
