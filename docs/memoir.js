@@ -344,6 +344,7 @@ function goToSlide(idx) {
     meta.el.classList.toggle("is-active",i===slideIndex);
     meta.el.classList.toggle("is-past",i<slideIndex);
     meta.el.classList.toggle("is-future",i>slideIndex);
+    if(i===slideIndex) meta.el.scrollTop=0;
     if(dots&&dots.children[i]) dots.children[i].classList.toggle("active",i===slideIndex);
   });
   const cur=slidesMeta[slideIndex];
@@ -371,7 +372,7 @@ function renderStoryMode() {
   const stage=el(main,"div","","story-stage");
 
   function addSlide(title, mood, extraCls="", onEnter=null) {
-    const s=el(stage,"section","","slide "+extraCls);
+    const s=el(stage,"section","","slide story-scroll "+extraCls);
     s.dataset.mood=mood;
     const inner=el(s,"div","","slide-inner");
     slidesMeta.push({el:s,title,mood,onEnter});
