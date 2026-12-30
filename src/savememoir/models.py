@@ -207,5 +207,6 @@ class Memoir(Serializable):
     badges: list[str] = field(default_factory=list)
     preface: str = ""
     epilogue: str = ""
+    persona: dict = field(default_factory=dict)
     pets: list[dict] = field(default_factory=list)
     children: list[dict] = field(default_factory=list)

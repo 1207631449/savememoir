@@ -74,11 +74,18 @@ def narrate(book, style="pastoral"):
             (f"卷宗 {c.index:02}", f"Folio {c.index:02}"),
         )
         c.subtitle = c.events[-1].date_label
+        pastoral_zh = [
+            f"这一页，我想用铅笔写下{motifs}。铅笔的好处，是许多年后再翻开，指腹还能摸到最初推开木门时用力的地方。{balance}",
+            f"日子行至这一年，山谷里的风已经带着熟悉的气息——手账上记着{motifs}，每一笔都是悄悄长大的回声。{balance}",
+            f"走到这一程，连清晨的雾气和夜里的灯火都成了日常。本页留下{motifs}，替这段漫长的守望落款。{balance}",
+        ][min(c.index - 1, 2)]
+        pastoral_en = [
+            f"I would put these opening notes down in pencil, starting with {motifs}. Years from now a fingertip will still find where the hand pressed hardest.{balance}",
+            f"By this year the valley wind carried familiar names: {motifs}, each entry a quiet proof that roots had taken hold.{balance}",
+            f"Now the morning mist and evening lamps feel like home. On this leaf rest {motifs}, signing off a season well kept.{balance}",
+        ][min(c.index - 1, 2)]
         c.prose = pick(
-            (
-                f"这一页，我想用铅笔写下{motifs}。铅笔的好处，是许多年后再翻开，指腹还能摸到当时用力的地方。{balance}",
-                f"I would put these notes down in pencil, starting with {motifs}. Years from now a fingertip will still find the places where the hand pressed hardest.{balance}",
-            ),
+            (pastoral_zh, pastoral_en),
             (
                 f"记入本卷的有{motifs}。把它们并置在同一张年表上，才看得清这一年留下的轮廓。{balance}",
                 f"Let the record show {motifs}. Set side by side in the annals, these entries give the year its shape.{balance}",
@@ -174,6 +181,88 @@ def narrate(book, style="pastoral"):
         ]
         if ok
     ]
+    steps = int(book.stats_summary.get("stepsTaken", 0) or 0)
+    walnuts = int(book.stats_summary.get("goldenWalnutsFound", 0) or 0)
+    skull = int(book.stats_summary.get("skullCavern", 0) or 0)
+    beverages = int(book.stats_summary.get("beveragesMade", 0) or 0)
+    if m.money_total >= 5_000_000 and (walnuts >= 50 or skull >= 80):
+        arch = ("山谷传奇庄园主", "Legend of the Valley")
+    elif beverages >= 1000:
+        arch = ("古酿庄园宗师", "Master Artisan Vintner")
+    elif skull >= 100:
+        arch = ("深渊星辰探险家", "Abyssal Cavern Explorer")
+    elif f.animal_count >= 16:
+        arch = ("青草坡牧场守护人", "Shepherd of the Meadow")
+    elif f.route == "joja":
+        arch = ("乔家商业巨擘", "Joja Enterprise Mogul")
+    elif f.spouse and f.route == "community_center":
+        arch = ("鹈鹕镇烟火守护者", "Keeper of Pelican Hearth")
+    else:
+        arch = ("星露谷田园诗人", "Poet of the Quiet Fields")
+    money_tag = (
+        f"累计 {m.money_total / 10000:.0f} 万 G"
+        if zh and m.money_total >= 10000
+        else f"{m.money_total:,} G"
+    )
+    kw = [money_tag]
+    if skull:
+        kw.append(f"头骨山洞 {skull} 层" if zh else f"Skull Cavern F{skull}")
+    if walnuts:
+        kw.append(f"{walnuts} 颗金核桃" if zh else f"{walnuts} Golden Walnuts")
+    if f.animal_count:
+        kw.append(f"{f.animal_count} 位牧场伙伴" if zh else f"{f.animal_count} farm animals")
+    elif f.building_count:
+        kw.append(f"{f.building_count} 座农场建筑" if zh else f"{f.building_count} buildings")
+    if len(kw) < 4 and book.collection_summary.get("museum"):
+        mv = book.collection_summary["museum"]
+        kw.append(f"博物馆 {mv} 件发现" if zh else f"{mv} museum finds")
+    step_note = (
+        f"你一共走过 {steps:,} 步，从最初杂草丛生的门廊走到灯火通明的今天。"
+        if zh and steps
+        else (
+            f"You took {steps:,} steps from an overgrown porch to the farm standing here today."
+            if steps
+            else ""
+        )
+    )
+    closest = book.relationships[0] if book.relationships else None
+    bond_note = (
+        f"小镇里最常念起你的名字，是拥有 {closest.hearts} 颗心的{closest.display_name}。"
+        if zh and closest
+        else (
+            f"Closest in town stands {closest.display_name}, holding {closest.hearts} hearts."
+            if closest
+            else ""
+        )
+    )
+    book.persona = {
+        "archetype": arch[0 if zh else 1],
+        "tagline": (
+            f"在 {m.days_played or m.year * 112} 个星露谷日夜里，把荒野经营成发光的{world}"
+            if zh
+            else f"Across {m.days_played or m.year * 112} valley days, turning wild earth into {world}"
+        ),
+        "portrait": " ".join(
+            filter(
+                None,
+                [
+                    (
+                        f"{m.hours_played:g} 小时不是冰冷的数字，而是你在{world}亲手种下、收割与守望过的四季。"
+                        if zh
+                        else f"{m.hours_played:g} hours are not a ledger entry, but seasons planted, harvested, and kept at {world}."
+                    ),
+                    step_note,
+                    bond_note,
+                ],
+            )
+        ),
+        "keywords": kw[:4],
+        "signature": (
+            f"致 {name}" + (f"，以及一直守在身旁的 {home}" if home else "")
+            if zh
+            else f"For {name}" + (f", and {home} waiting at home" if home else "")
+        ),
+    }
 
 
 def verify_grounded_prose(draft, ledger):

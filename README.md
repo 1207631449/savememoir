@@ -8,15 +8,19 @@
 
 **[翻阅《青溪农场 · 三年纪》（138 小时 · 3 份年度快照 · 9 座建筑 · 16 只动物 · 24 位村民 · 4 幅水彩记忆明信片）→](https://1207631449.github.io/savememoir/)**
 
-*支持右上角一键切换 **羊皮手账 / 星夜典藏** 双主题、点击农场建筑查看禽舍动物花名册、点击星图探索每位村民羁绊、点击照片打开高清灯箱，以及 `Ctrl+P` 导出精装书排版 PDF。*
+*默认进入 **✦ 沉浸翻页模式**（滚轮 / 方向键 / 触屏一页一页翻开年度报告，附带季节飘落氛围、跳动数字、逐年编年史与可分享的年度农夫灵魂签）；右上角可随时一键切回 **📖 长卷典藏模式**（完整数据考据账本 + `Ctrl+P` 精装书 PDF 打印）或切换 **羊皮手账 / 星夜典藏** 双主题。*
 
-| 精装封面与版画扉页 / Hardcover & Linocut Frontispiece | 鹈鹕镇编年史与记忆明信片 / Annals & Memory Polaroids |
+| 沉浸翻页 · 时光刻度与成长曲线 / Story Deck · Hero Stats | 沉浸翻页 · 逐年编年史与水彩明信片 / Story Deck · Year Annals |
 | :---: | :---: |
-| ![Cover](assets/preview_cover.png) | ![Chronicle](assets/preview_chronicle.png) |
+| ![Story Stats](assets/preview_story_stats.png) | ![Story Year 2](assets/preview_story_year2.png) |
 
-| 真实坐标 SVG 农场航拍图 / Interactive SVG Farm Atlas | 鹈鹕镇羁绊星图 / Villager Relationship Constellation |
+| 真实坐标 SVG 农场航拍图 / Interactive SVG Farm Atlas | 沉浸翻页 · 专属年度农夫灵魂签 / Collectible Persona Card |
 | :---: | :---: |
-| ![Farm Atlas](assets/preview_farm_map.png) | ![Constellation](assets/preview_constellation.png) |
+| ![Farm Atlas](assets/preview_farm_map.png) | ![Persona Card](assets/preview_story_persona.png) |
+
+| 精装长卷封面 / Hardcover Frontispiece | 鹈鹕镇羁绊星图 / Villager Relationship Constellation |
+| :---: | :---: |
+| ![Cover](assets/preview_cover.png) | ![Constellation](assets/preview_constellation.png) |
 
 ---
 
@@ -30,7 +34,9 @@
 
 ## 核心特性 / Features
 
-- **《星露谷物语》1.5 & 1.6 深度 XML 解析**：支持单存档主文件、存档文件夹、`.zip` 压缩备份，以及**多年度历史快照文件夹**（自动按年季排序生成总收入、建筑与畜牧跨年成长折线图）；兼容 1.5 直接统计节点与 1.6 `<stats><Values>` 字典、草原农场、精通 Mastery、结婚纪念日 `WeddingDate`、宠物与子女、社区中心 6 房或 Joja 路线。
+- **QQ 音乐 / B 站风格「✦ 沉浸翻页」+「📖 长卷典藏」双模式（v0.2）**：默认支持滚轮/键盘/触屏一页一页翻开你的山谷年度报告（含春夏秋冬飘落氛围、大数字跳动揭晓、逐年编年史页、专属年度农夫灵魂签海报卡），顶部一键切换完整长卷与 `Ctrl+P` 实体书 PDF 打印排版。
+- **单存档「邮件地层断代 + 动物年龄反推」真分年编年史（v0.2）**：就算你手里只剩最后一份单存档，也会利用 `<mailReceived>` 的日历锚点信顺序与动物 `age` 存活天数，把社区中心六室、探险家公会、头骨山洞、首批动物入住、姜岛探索与爷爷四烛评估精准还原回第 1 年 / 第 2 年 / 第 3 年真实时间段！
+- **《星露谷物语》1.5 & 1.6 深度 XML 解析**：支持单存档主文件、Steam 云存档、存档文件夹、`.zip` 压缩备份，以及**多年度历史快照文件夹**（自动按年季排序生成总收入、建筑与畜牧跨年成长折线图）；兼容 1.5 直接统计节点与 1.6 `<stats><Values>` 字典、草原农场、精通 Mastery、结婚纪念日 `WeddingDate`、宠物与子女、社区中心 6 房或 Joja 路线。
 - **交互式 SVG 农场航拍地图**：按存档真实 `(tileX, tileY)` 坐标还原所有建筑、作物田、果树林木、步道、洒水器与酿造小桶；支持图层筛选、缩放，以及悬停/点击建筑直接查看内部饲养的所有动物名字与好感心数。
 - **交互式 SVG 村民羁绊星图**：以农夫为中心构建四层星轨（伴侣/室友 → 挚友 8–10★ → 好友 4–7★ → 相识 1–3★），附可筛选人物名录与婚礼纪念档案。
 - **Steam 截图时空嵌合**：自动解析 Steam 经典截图命名 `YYYYMMDDHHMMSS_N.jpg` 与修改时间（支持同目录 `captions.json` 自定义回忆注脚），按拍摄序优雅排入各年篇章并支持点击灯箱放大。

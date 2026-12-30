@@ -186,6 +186,96 @@ def label(date, zh):
     )
 
 
+def day_to_date(total_day):
+    total_day = max(1, int(total_day))
+    y = (total_day - 1) // 112 + 1
+    rem = (total_day - 1) % 112
+    return (y, d.SEASONS[rem // 28], rem % 28 + 1)
+
+
+def date_to_day(date):
+    y, s, day = date
+    return (y - 1) * 112 + d.SEASONS.index(s) * 28 + day
+
+
+MAIL_DATE_RE = re.compile(r"^(spring|summer|fall|winter)_(\d+)_(\d+)$")
+
+
+def mail_stratigraphy(mail_list, today, zh):
+    """Infer chronological date brackets from Stardew's append-only mailReceived anchors."""
+    index = {}
+    anchors = []
+    today_ord = order(today)
+    last_ord = 0
+    has_calendar = False
+    for i, key in enumerate(mail_list):
+        if key not in index:
+            index[key] = i
+        date = None
+        m = MAIL_DATE_RE.match(key)
+        if m:
+            s_name, day_n, year_n = m[1], int(m[2]), int(m[3])
+            if 1 <= day_n <= 28 and 1 <= year_n <= today[0]:
+                cand = (year_n, s_name, day_n)
+                if order(cand) <= today_ord:
+                    date = cand
+                    has_calendar = True
+        elif key == "hasSeenGrandpaNote" and order((3, "spring", 1)) <= today_ord:
+            date = (3, "spring", 1)
+        if date is not None and order(date) >= last_ord:
+            anchors.append((i, date))
+            last_ord = order(date)
+
+    def bracket(key):
+        if not has_calendar or key not in index:
+            return today, ("截至 " if zh else "By ") + label(today, zh), False
+        if key == "hasSeenGrandpaNote" and order((3, "spring", 1)) <= today_ord:
+            exact = (3, "spring", 1)
+            return exact, label(exact, zh), True
+        pos = index[key]
+        lo = (1, "spring", 1)
+        hi = today
+        for a_idx, a_date in anchors:
+            if a_idx <= pos:
+                lo = a_date
+            if a_idx >= pos:
+                hi = a_date
+                break
+        if order(lo) > order(hi):
+            hi = lo
+        mid = day_to_date((date_to_day(lo) + date_to_day(hi)) // 2)
+        if lo == hi:
+            return lo, label(lo, zh), True
+        if lo[0] == hi[0] and lo[1] == hi[1]:
+            scn = "春夏秋冬"[d.SEASONS.index(lo[1])]
+            txt = (
+                f"约 第{lo[0]}年 · {scn} {lo[2]}–{hi[2]}日"
+                if zh
+                else f"c. Year {lo[0]} · {lo[1].title()} {lo[2]}–{hi[2]}"
+            )
+            return mid, txt, True
+        if lo[0] == hi[0]:
+            s1, s2 = (
+                "春夏秋冬"[d.SEASONS.index(lo[1])],
+                "春夏秋冬"[d.SEASONS.index(hi[1])],
+            )
+            txt = (
+                f"约 第{lo[0]}年 · {s1}{lo[2]}日–{s2}{hi[2]}日"
+                if zh
+                else f"c. Year {lo[0]} · {lo[1].title()} {lo[2]}–{hi[1].title()} {hi[2]}"
+            )
+            return mid, txt, True
+        scn = "春夏秋冬"[d.SEASONS.index(mid[1])]
+        txt = (
+            f"约 第{mid[0]}年 · {scn}"
+            if zh
+            else f"c. Year {mid[0]} · {mid[1].title()}"
+        )
+        return mid, txt, True
+
+    return has_calendar, bracket
+
+
 def stats_for(root, player):
     stats = {}
     for source in (root, player):
@@ -484,7 +574,9 @@ def snapshot(root, filename, lang):
                 mastered,
             )
         )
-    mail = {n.text or "" for n in p.findall("mailReceived/*")}
+    mail_list = [n.text for n in p.findall("mailReceived/*") if n.text]
+    mail = set(mail_list)
+    has_strat, mail_date = mail_stratigraphy(mail_list, today, zh)
     joja = "jojaMember" in mail
     rooms = {k: k in mail or ("ccIsComplete" in mail and not joja) for k in d.ROOMS}
     ledger.completed_rooms = [k for k, v in rooms.items() if v]
@@ -551,11 +643,14 @@ def snapshot(root, filename, lang):
     book.snapshots.append(point)
     events = []
 
-    def event(key, category, cn, en, when=None, **facts):
+    def event(key, category, cn, en, when=None, date_text=None, **facts):
         date = when or today
-        text = label(date, zh)
-        if not when:
-            text = ("截至 " if zh else "By ") + text
+        if date_text is not None:
+            text = date_text
+        else:
+            text = label(date, zh)
+            if not when:
+                text = ("截至 " if zh else "By ") + text
         events.append(
             TimelineEvent(
                 key,
@@ -569,6 +664,10 @@ def snapshot(root, filename, lang):
             )
         )
 
+    def mail_event(key, mail_key, category, cn, en, **facts):
+        when, text, dated = mail_date(mail_key)
+        event(key, category, cn, en, when=when if dated else None, date_text=text, **facts)
+
     event(
         "arrival",
         "arrival",
@@ -577,6 +676,48 @@ def snapshot(root, filename, lang):
         (1, "spring", 1),
         farm=m.world_name,
     )
+    if has_strat and "ccDoorUnlock" in mail:
+        mail_event(
+            "ccDoorUnlock",
+            "ccDoorUnlock",
+            "community",
+            "开启社区中心大门",
+            "Community Center unlocked",
+        )
+    if has_strat and "guildMember" in mail:
+        mail_event(
+            "guildMember",
+            "guildMember",
+            "mining",
+            "加入探险家公会",
+            "Joined Adventurer’s Guild",
+        )
+    if has_strat:
+        museum_tiers = [
+            (k, cnt)
+            for k, cnt in (
+                ("museum20", 20),
+                ("museum50", 50),
+                ("museum70", 70),
+                ("museum80", 80),
+                ("museum95", 95),
+            )
+            if k in mail
+        ]
+        if not museum_tiers:
+            museum_tiers = [
+                (k, cnt)
+                for k, cnt in (("museum5", 5), ("museum10", 10))
+                if k in mail
+            ]
+        for mk, cnt in museum_tiers:
+            mail_event(
+                mk,
+                mk,
+                "milestone",
+                f"博物馆捐赠满 {cnt} 件",
+                f"Museum · {cnt} donations",
+            )
     if wedding:
         ledger.wedding_date = label(wedding, zh)
         roommate = any(
@@ -593,24 +734,86 @@ def snapshot(root, filename, lang):
         )
     for child in ledger.children:
         event("child-" + child, "romance", "家中的孩子", "A child at home", name=child)
+    if m.days_played > 1 and book.animals:
+        dated_animals = [
+            (m.days_played - a.age_days, a)
+            for a in book.animals
+            if 0 < a.age_days < m.days_played
+        ]
+        if dated_animals:
+            dated_animals.sort(key=lambda pair: pair[0])
+            first_day = dated_animals[0][0]
+            first_wave = [a for d_n, a in dated_animals if d_n - first_day <= 3]
+            names_preview = ("、".join if zh else ", ".join)(
+                a.name for a in first_wave[:4] if a.name
+            )
+            if len(first_wave) > 4:
+                names_preview += (
+                    f" 等 {len(first_wave)} 只"
+                    if zh
+                    else f" and {len(first_wave) - 4} more"
+                )
+            event(
+                "animals-first",
+                "farming",
+                "首批动物入住农场",
+                "First farm animals arrive",
+                day_to_date(first_day),
+                companions=names_preview or str(len(first_wave)),
+            )
     for key in book.community_center["joja"] if joja else ledger.completed_rooms:
         title = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", key.removeprefix("cc")).replace(
             "joja", "Joja"
         )
-        event(key, "community", d.ROOMS.get(key, d.MAIL.get(key, title)), title)
+        mail_event(key, key, "community", d.ROOMS.get(key, d.MAIL.get(key, title)), title)
     if ledger.route == "community_center":
-        event("center", "community", "社区中心修复", "Community Center restored")
+        if "ccIsComplete" in mail:
+            mail_event("center", "ccIsComplete", "community", "社区中心修复", "Community Center restored")
+        else:
+            event("center", "community", "社区中心修复", "Community Center restored")
     if book.community_center["theater"]:
-        event("theater", "community", "电影院", "Movie theater")
-    for level in (40, 80, 120):
-        if ledger.deepest_mine >= level:
-            event(
-                f"mine{level}", "mining", f"矿井第 {level} 层", f"Mines · level {level}"
-            )
+        mail_event("theater", "ccMovieTheater", "community", "电影院", "Movie theater")
+    if not has_strat:
+        for level in (40, 80, 120):
+            if ledger.deepest_mine >= level:
+                event(
+                    f"mine{level}", "mining", f"矿井第 {level} 层", f"Mines · level {level}"
+                )
     if stats["skullCavern"]:
-        event("skull", "mining", "头骨山洞", "Skull Cavern", depth=stats["skullCavern"])
+        if has_strat and "skullCave" in mail:
+            mail_event(
+                "skull",
+                "skullCave",
+                "mining",
+                "首闯头骨山洞",
+                "Skull Cavern unlocked",
+                depth=f"最深第 {stats['skullCavern']} 层"
+                if zh
+                else f"Deepest floor {stats['skullCavern']}",
+            )
+        else:
+            event("skull", "mining", "头骨山洞", "Skull Cavern", depth=stats["skullCavern"])
     if walnuts or "willyBoatFixed" in mail:
-        event("island", "island", "姜岛航线", "Ginger Island", walnuts=walnuts)
+        if has_strat and ("Visited_Island" in mail or "willyBoatFixed" in mail):
+            anchor_k = "Visited_Island" if "Visited_Island" in mail else "willyBoatFixed"
+            mail_event(
+                "island",
+                anchor_k,
+                "island",
+                "修船启航 · 首登姜岛",
+                "Voyage to Ginger Island",
+                walnuts=f"累计 {walnuts} 颗金核桃" if zh else f"{walnuts} golden walnuts",
+            )
+            for ik, icn, ien in (
+                ("Island_UpgradeHouse", "解锁姜岛农舍", "Ginger Island farmhouse"),
+                ("Island_Resort", "建成姜岛度假村", "Island Resort opened"),
+                ("Island_W_Obelisk", "建起姜岛传送图腾", "Island Obelisk built"),
+                ("Island_VolcanoBridge", "打通姜岛火山桥", "Volcano caldera shortcut"),
+            ):
+                if ik in mail:
+                    mail_event(ik, ik, "island", icn, ien)
+        else:
+            event("island", "island", "姜岛航线", "Ginger Island", walnuts=walnuts)
     score = max(
         (
             number(n.text)
@@ -620,14 +823,22 @@ def snapshot(root, filename, lang):
         default=0,
     )
     if m.year >= 3 and (
-        score or any(n.text in {"558291", "558292"} for n in p.findall("eventsSeen/*"))
+        score
+        or "hasSeenGrandpaNote" in mail
+        or any(n.text in {"558291", "558292"} for n in p.findall("eventsSeen/*"))
     ):
+        eval_when = (3, "spring", 1) if (has_strat or "hasSeenGrandpaNote" in mail) else None
         event(
             "evaluation",
             "evaluation",
             "爷爷的评估",
             "Grandpa’s evaluation",
-            **({"score": score} if score else {}),
+            when=eval_when,
+            **(
+                {"score": f"{score} 盏烛火" if zh else f"{score} candles"}
+                if score
+                else {}
+            ),
         )
     if point.crops_shipped:
         event(

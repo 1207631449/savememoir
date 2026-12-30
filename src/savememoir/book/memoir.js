@@ -2,10 +2,16 @@
 const book = JSON.parse(document.querySelector("#data").textContent);
 const {meta:m, fact_ledger:f, farm_map:farm} = book;
 let zh = m.language === "zh";
+let mode = "story";
+let slideIndex = 0;
+let slidesMeta = [];
+let wheelLock = 0;
+let touchY = null;
 const t = (cn,en) => zh ? cn : en;
 const $ = sel => document.querySelector(sel);
-const fmt = n => n.toLocaleString("en-US");
+const fmt = n => Number(n).toLocaleString("en-US");
 const main = $("main");
+const reducedMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 document.title = m.world_name + " · SaveMemoir";
 document.body.dataset.theme = book.theme;
 
@@ -16,15 +22,16 @@ function el(parent, tag, text="", cls="") {
   parent.append(n);
   return n;
 }
-function btn(parent,label,click,active=false) {
-  const b=el(parent,"button",label,active?"active":"");
+function btn(parent,label,click,cls="") {
+  const b=el(parent,"button",label,cls===true?"active":cls||"");
+  b.type="button";
   b.onclick=click;
   return b;
 }
 function svg(p,tag,attrs={},text="") {
   const n=document.createElementNS("http://www.w3.org/2000/svg",tag);
   Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));
-  if(text) n.textContent=text;
+  if(text!=="") n.textContent=text;
   p.append(n);
   return n;
 }
@@ -46,6 +53,7 @@ function section(id,title,number,short) {
   return s;
 }
 function tags(p,items) {
+  if(!items||!items.length) return;
   const row=el(p,"div","","tags");
   items.forEach(v=>el(row,"span",v));
 }
@@ -62,8 +70,35 @@ function choices(p,items,fn) {
   },!i));
   return bar;
 }
+function openPhoto(pic) {
+  $("dialog img").src=pic.rel_path;
+  $("dialog p").textContent=(pic.date_label?pic.date_label+"　":"")+(pic.caption||pic.filename);
+  $("dialog").showModal();
+}
+function animateCounter(node,target,decimals=0,suffix="") {
+  const formatVal=v=>(decimals?v.toFixed(decimals):fmt(Math.round(v)))+suffix;
+  if(reducedMotion()||!target) {node.textContent=formatVal(target);return;}
+  const start=performance.now(),dur=680;
+  function step(now) {
+    const k=Math.min(1,(now-start)/dur);
+    const eased=1-Math.pow(1-k,3);
+    node.textContent=formatVal(target*eased);
+    if(k<1) requestAnimationFrame(step);
+    else node.textContent=formatVal(target);
+  }
+  requestAnimationFrame(step);
+}
+function printAsBook() {
+  if(mode==="story") {
+    mode="book";
+    render();
+    setTimeout(()=>window.print(),80);
+  } else {
+    window.print();
+  }
+}
 
-// An original linocut frontispiece, built from layered ridges and furrows.
+// Original linocut valley frontispiece built from layered ridges and furrows.
 function valley(p) {
   const art=svg(p,"svg",{viewBox:"0 0 1000 275",class:"valley","aria-hidden":true});
   const path=(d,fill,stroke="none",width=1)=>svg(art,"path",{d,fill,stroke,"stroke-width":width});
@@ -95,25 +130,13 @@ function valley(p) {
   }
   for(let i=0;i<4;i++) path("M"+(450+38*i)+" "+(27+i%3*13)+"q7 -3 12 4q4 -7 12 -6","none",green,2);
 }
-function cover() {
-  const s=el(main,"article","","cover");
-  el(s,"small","❦　 "+m.game_name.toUpperCase()+"　 /　 VOL. 01　 ❦");
-  el(s,"h1",m.world_name);
-  el(s,"h3",m.protagonist+"　·　"+m.current_date_label);
-  valley(s);
-  const metrics=el(s,"div","","metrics");
-  for(const [value,name] of [[m.hours_played+" h",t("游玩时光","Time played")],[fmt(m.money_total)+" G",t("累计收益","Lifetime earnings")],[m.snapshot_count,t("存档快照","Snapshots")]]) {
-    const cell=el(metrics,"div");
-    el(cell,"b",value);el(cell,"small",name);
-  }
-  tags(s,book.badges);
-  el(s,"p",book.preface,"prose");
-}
-function chart(s) {
+
+/* ====== Reusable Interactive Widgets (Shared by Story & Book Modes) ====== */
+function renderGrowthChart(parent, compact=false) {
   const points=book.snapshots;
-  if(points.length<2) return;
-  const panel=el(s,"article","","panel");
-  el(panel,"h3",t("岁月的刻度","Seasons of growth"));
+  if(points.length<2) return null;
+  const panel=el(parent,"article","",compact?"hero-chart-box":"panel");
+  if(!compact) el(panel,"h3",t("岁月的刻度","Seasons of growth"));
   const draw=key=>{
     plot.replaceChildren();
     const max=Math.max(1,...points.map(p=>p[key]));
@@ -137,53 +160,34 @@ function chart(s) {
   const plot=svg(panel,"svg",{viewBox:"0 0 720 212",class:"chart"});
   const info=el(panel,"small");
   draw("money_total");
+  return panel;
 }
-function chronicle() {
-  const s=section("history",t("鹈鹕镇编年史","The Pelican Town annals"),"I",t("编年","Annals"));
-  chart(s);
-  for(const c of book.chapters) {
-    const a=el(s,"article","","chapter");
-    el(a,"small",c.era_label);
-    el(a,"h3",c.title);
-    el(a,"p",c.prose,"prose");
-    const row=el(a,"div","","columns");
-    const list=el(row,"div","","events");
-    for(const e of c.events) {
-      const item=el(list,"div");
-      el(item,"small",e.date_label);
-      el(item,"b",e.title);
-      if(e.summary) el(item,"span",e.category==="snapshot"?[e.facts.earnings,e.facts.buildings+t(" 座建筑"," buildings"),e.facts.animals+t(" 只动物"," animals")].join(" · "):e.summary);
-    }
-    const gallery=el(row,"div","","gallery");
-    for(const pic of c.screenshots) {
-      const open=()=>{
-        $("dialog img").src=pic.rel_path;
-        $("dialog p").textContent=pic.caption;
-        $("dialog").showModal();
-      };
-      const frame=btn(gallery,"",open);
-      const img=el(frame,"img");
-      img.src=pic.rel_path;img.alt=pic.caption||pic.filename;img.loading="lazy";
-      el(frame,"span",pic.date_label+"　"+pic.caption);
-    }
+
+function renderEventList(parent, events) {
+  const list=el(parent,"div","","events");
+  for(const e of events) {
+    const item=el(list,"div");
+    el(item,"small",e.date_label);
+    el(item,"b",e.title);
+    if(e.summary) el(item,"span",e.category==="snapshot"?[e.facts.earnings,e.facts.buildings+t(" 座建筑"," buildings"),e.facts.animals+t(" 只动物"," animals")].join(" · "):e.summary);
   }
+  return list;
 }
-function mapPage() {
-  const s=section("farm",t("农场航拍图","Farm atlas"),"II",t("农场","Farm"));
-  el(s,"p",farm.farm_type_label+"　 ·　"+farm.width+" × "+farm.height+"　 ·　"+t("按存档坐标绘制，草地与水岸为示意。","Recorded coordinates with decorative grass and shoreline."));
+
+function renderFarmWidget(parent, showTags=true) {
   const layers={building:"building",crop:"crop",hoedirt:"crop",tree:"tree",fruit_tree:"tree",grass:"tree",machine:"machine",chest:"machine",sprinkler:"machine",floor:"floor",clump:"floor"};
-  const bar=choices(s,[[t("全部","All"),""],[t("建筑","Buildings"),"building"],[t("作物","Crops"),"crop"],[t("林木","Trees"),"tree"],[t("加工","Machines"),"machine"],[t("步道","Paths"),"floor"]],key=>{
+  const bar=choices(parent,[[t("全部","All"),""],[t("建筑","Buildings"),"building"],[t("作物","Crops"),"crop"],[t("林木","Trees"),"tree"],[t("加工","Machines"),"machine"],[t("步道","Paths"),"floor"]],key=>{
     for(const g of plot.querySelectorAll("[data-layer]")) g.style.display=!key||g.dataset.layer===key?"":"none";
   });
   let zoom=1;
   const scale=v=>{zoom=Math.min(5,Math.max(1,v));plot.style.width=zoom*100+"%";};
   btn(bar,"＋",()=>scale(zoom*1.5));btn(bar,"−",()=>scale(zoom/1.5));
   btn(bar,t("重置","Reset"),()=>scale(1));
-  const row=el(s,"div","","split");
-  const viewport=el(row,"div","","viewport");
+  const row=el(parent,"div","","split");
+  const viewport=el(row,"div","","viewport story-scroll");
   const {width:w,height:h,min_x:x0,min_y:y0}=farm;
   const plot=svg(viewport,"svg",{viewBox:[x0-1,y0-1,w+2,h+2].join(" "),class:"map"});
-  const card=el(row,"aside");
+  const card=el(row,"aside","","story-scroll");
   svg(plot,"path",{d:"M"+x0+" "+(h+y0-7)+"q12 -6 21 3t30 2v5H"+x0+"Z",fill:"#85b4ac"});
   const counts=Object.create(null);
   for(const item of farm.tiles) counts[item.label]=(counts[item.label]||0)+1;
@@ -239,15 +243,14 @@ function mapPage() {
     g.onmouseenter=()=>detail(item,g);
   }
   if(preferred) detail(preferred,firstGroup);
-  tags(s,Object.entries(farm.layer_counts).map(([k,v])=>(zh?({building:"建筑",crop:"作物",tree:"树木",fruit_tree:"果树",machine:"加工",sprinkler:"洒水器",chest:"箱子",floor:"步道",grass:"草地",hoedirt:"耕地",clump:"障碍物"})[k]||k:k)+" · "+v));
+  if(showTags) tags(parent,Object.entries(farm.layer_counts).map(([k,v])=>(zh?({building:"建筑",crop:"作物",tree:"树木",fruit_tree:"果树",machine:"加工",sprinkler:"洒水器",chest:"箱子",floor:"步道",grass:"草地",hoedirt:"耕地",clump:"障碍物"})[k]||k:k)+" · "+v));
 }
-function people() {
-  const s=section("friends",t("羁绊星图","Constellations of kinship"),"III",t("羁绊","Kinship"));
-  const row=el(s,"div","","split");
+
+function renderSkyWidget(parent, withRoster=true) {
+  const row=el(parent,"div","","split");
   const plot=svg(row,"svg",{viewBox:"-360 -360 720 720",class:"sky"});
-  const card=el(row,"aside");
+  const card=el(row,"aside","","story-scroll");
   const groups=["spouse","inner","friend","acquaintance"];
-  tags(s,zh?["Ⅰ 伴侣 / 室友","Ⅱ 挚友 ≥ 8 ♥","Ⅲ 好友 4–7 ♥","Ⅳ 相识 < 4 ♥"]:["Ⅰ Partners","Ⅱ Close ≥ 8 ♥","Ⅲ Friends 4–7 ♥","Ⅳ Acquaintances < 4 ♥"]);
   const all=book.relationships;
   const nodes=new Map();
   function show(n) {
@@ -283,20 +286,283 @@ function people() {
   svg(plot,"circle",{r:22,fill:"#eeb66e"});
   svg(plot,"text",{y:5,style:"fill:#243742"},m.protagonist);
   if(all.length) show(all[0]);
-  choices(s,[[t("全部","All"),0],[t("伴侣与挚友","Closest"),1],[t("可攻略角色","Romanceable"),2]],filter);
-  const list=el(s,"div","","grid");
-  function filter(key) {
-    list.replaceChildren();
-    all.filter(n=>!key||(key===1?groups.indexOf(n.tier)<2:n.romanceable)).forEach(n=>{
-      const b=btn(list,n.display_name+"　"+n.hearts+" ♥",()=>{show(n);card.scrollIntoView({block:"center"});});
-      meter(b,n.hearts,n.max_hearts);
-    });
+  if(withRoster) {
+    tags(parent,zh?["Ⅰ 伴侣 / 室友","Ⅱ 挚友 ≥ 8 ♥","Ⅲ 好友 4–7 ♥","Ⅳ 相识 < 4 ♥"]:["Ⅰ Partners","Ⅱ Close ≥ 8 ♥","Ⅲ Friends 4–7 ♥","Ⅳ Acquaintances < 4 ♥"]);
+    choices(parent,[[t("全部","All"),0],[t("伴侣与挚友","Closest"),1],[t("可攻略角色","Romanceable"),2]],filter);
+    const list=el(parent,"div","","grid");
+    function filter(key) {
+      list.replaceChildren();
+      all.filter(n=>!key||(key===1?groups.indexOf(n.tier)<2:n.romanceable)).forEach(n=>{
+        const b=btn(list,n.display_name+"　"+n.hearts+" ♥",()=>{show(n);card.scrollIntoView({block:"center"});});
+        meter(b,n.hearts,n.max_hearts);
+      });
+    }
+    filter(0);
   }
-  filter(0);
 }
-function ledger() {
-  const s=section("ledger",t("生灵录与匠心账本","Field notes & craft"),"IV",t("账本","Ledger"));
-  const grid=el(s,"div","","grid");
+
+function renderRings(parent, cls="grid") {
+  const rings=el(parent,"div","",cls);
+  for(const [name,value,max] of [[t("博物馆发现","Museum finds"),book.collection_summary.museum||0,95],[t("矿井","Mines"),Math.min(120,f.deepest_mine),120],[t("估算完美度","Estimated progress"),f.perfection_estimate,100]]) {
+    const cell=el(rings,"div","","ring");
+    const ring=svg(cell,"svg",{viewBox:"0 0 120 112"});
+    for(const color of ["var(--rule)","var(--accent)"]) svg(ring,"circle",{cx:60,cy:56,r:44,fill:"none",stroke:color,"stroke-width":6,pathLength:100,"stroke-dasharray":color==="var(--rule)"?"100 0":Math.min(100,value*100/max)+" 100",transform:"rotate(-90 60 56)"});
+    svg(ring,"text",{x:60,y:61},value+(max===100?"%":" / "+max));el(cell,"b",name);
+  }
+}
+
+function renderPersonaCard(parent, inStory=false) {
+  const p=book.persona||{};
+  const card=el(parent,"article","","persona-card reveal");
+  el(card,"small",t("✦　星露谷年度农夫灵魂签　/　ANNUAL PERSONA　✦","✦　STARDEW VALLEY ANNUAL PERSONA　✦"));
+  el(card,"div",p.archetype||m.world_name,"persona-title");
+  if(p.tagline) el(card,"p",p.tagline,"persona-tag");
+  tags(card,p.keywords||book.badges);
+  el(card,"p",p.portrait||book.epilogue,"persona-portrait");
+  el(card,"div",p.signature||m.protagonist,"persona-sign");
+  if(inStory) {
+    const acts=el(card,"div","","persona-actions");
+    btn(acts,t("📖 查看长卷典藏与完整账本","📖 Open full book & ledger"),()=>{mode="book";render();},"primary");
+    btn(acts,t("🖨 打印精装 PDF","🖨 Print / PDF"),printAsBook);
+    btn(acts,t("↺ 重温第一页","↺ Replay from cover"),()=>goToSlide(0));
+  }
+}
+
+/* ====== MODE 1: Immersive Annual Story Deck (QQ Music / Bilibili style) ====== */
+function goToSlide(idx) {
+  if(!slidesMeta.length) return;
+  slideIndex=Math.max(0,Math.min(slidesMeta.length-1,idx));
+  const stage=$(".story-stage");
+  const ambient=$(".ambient-layer");
+  const fill=$(".story-progress-fill");
+  const dots=$(".story-dots");
+  const labelNode=$(".story-controls span");
+  const prevBtn=$("#story-prev");
+  const nextBtn=$("#story-next");
+  if(!stage) return;
+  slidesMeta.forEach((meta,i)=>{
+    meta.el.classList.toggle("is-active",i===slideIndex);
+    meta.el.classList.toggle("is-past",i<slideIndex);
+    meta.el.classList.toggle("is-future",i>slideIndex);
+    if(dots&&dots.children[i]) dots.children[i].classList.toggle("active",i===slideIndex);
+  });
+  const cur=slidesMeta[slideIndex];
+  if(ambient) ambient.dataset.mood=document.body.dataset.theme==="midnight"?"night":cur.mood;
+  if(fill) fill.style.width=((slideIndex+1)*100/slidesMeta.length)+"%";
+  if(labelNode) labelNode.textContent=String(slideIndex+1).padStart(2,"0")+" / "+String(slidesMeta.length).padStart(2,"0")+" · "+cur.title;
+  if(prevBtn) prevBtn.disabled=slideIndex===0;
+  if(nextBtn) nextBtn.disabled=slideIndex===slidesMeta.length-1;
+  if(cur.onEnter) cur.onEnter();
+}
+
+function renderStoryMode() {
+  slidesMeta=[];
+  const prog=el(main,"div","","story-progress");
+  el(prog,"div","","story-progress-fill");
+  const ambient=el(main,"div","","ambient-layer");
+  ambient.dataset.mood="spring";
+  for(let i=0;i<14;i++) {
+    const pt=el(ambient,"span","","particle");
+    pt.style.left=(4+((i*73)%92))+"%";
+    pt.style.animationDuration=(9+(i%6)*2.4)+"s";
+    pt.style.animationDelay=(-((i*1.7)%12))+"s";
+    pt.style.setProperty("--dx",((i%2?1:-1)*(18+(i*7)%36))+"px");
+  }
+  const stage=el(main,"div","","story-stage");
+
+  function addSlide(title, mood, extraCls="", onEnter=null) {
+    const s=el(stage,"section","","slide "+extraCls);
+    s.dataset.mood=mood;
+    const inner=el(s,"div","","slide-inner");
+    slidesMeta.push({el:s,title,mood,onEnter});
+    return inner;
+  }
+
+  // Slide 1: Cover Gate
+  {
+    const inner=addSlide(t("封面","Cover"),"spring","slide-cover");
+    const box=el(inner,"article","","cover cover-box reveal");
+    el(box,"small","❦　 "+m.game_name.toUpperCase()+"　 /　 "+m.game_version+"　 ❦");
+    el(box,"h1",m.world_name);
+    el(box,"h3",m.protagonist+"　·　"+m.current_date_label);
+    valley(box);
+    el(box,"p",book.preface,"lead");
+    const cta=el(box,"div","","pulse-cue");
+    btn(cta,t("✦ 翻开第一页 ↓","✦ Begin story ↓"),()=>goToSlide(1),"primary");
+  }
+
+  // Slide 2: Time & Hero Stats (QQ Music Hero Reveal)
+  {
+    const counters=[];
+    const inner=addSlide(t("时光刻度","Time"),"summer","slide-stats",()=>{
+      counters.forEach(([node,val,dec,suf])=>animateCounter(node,val,dec,suf));
+    });
+    const head=el(inner,"div","","hero-headline reveal");
+    el(head,"small",t("✦　你的山谷时光刻度　✦","✦　YOUR TIME IN THE VALLEY　✦"));
+    const big=el(head,"div","","hero-big");
+    const hrNode=el(big,"b",String(m.hours_played));
+    el(big,"span",t("小时","hours"));
+    counters.push([hrNode,m.hours_played,m.hours_played%1?2:0,""]);
+    el(head,"p",t("从第 1 年春 1 日到"+m.current_date_label+"，一共走过 "+(m.days_played||m.year*112)+" 个日夜。","From Year 1 Spring 1 to "+m.current_date_label+", across "+(m.days_played||m.year*112)+" days."));
+    const grid=el(inner,"div","","hero-grid reveal");
+    const stats=book.stats_summary||{};
+    const cards=[
+      [m.money_total,0," G",t("累计总收益","Lifetime earnings")],
+      [stats.stepsTaken||m.days_played||0,0,stats.stepsTaken?t(" 步"," steps"):t(" 天"," days"),stats.stepsTaken?t("在山谷留下的足迹","Steps taken"):t("累计游玩天数","Days played")],
+      [f.animal_count||f.building_count,0,f.animal_count?t(" 只伙伴"," animals"):t(" 座建筑"," buildings"),f.building_count+t(" 座农场建筑 · "," buildings · ")+book.relationships.length+t(" 位结识村民"," villagers")],
+    ];
+    for(const [val,dec,suf,sub] of cards) {
+      const c=el(grid,"div","","hero-card");
+      const b=el(c,"b",fmt(val)+suf);
+      counters.push([b,val,dec,suf]);
+      el(c,"small",sub);
+    }
+    const badgeWrap=el(inner,"div","","reveal");
+    tags(badgeWrap,book.badges);
+    if(book.snapshots.length>=2) {
+      const wrap=el(inner,"div","","reveal");
+      renderGrowthChart(wrap,true);
+    }
+  }
+
+  // Slides 3..N: One Dedicated Slide per Year!
+  const yearMoods=["spring","autumn","winter","summer"];
+  for(const c of book.chapters) {
+    const mood=yearMoods[(c.index-1)%yearMoods.length];
+    const inner=addSlide(c.era_label,mood,"slide-year");
+    const lay=el(inner,"div","","year-layout");
+    const left=el(lay,"div","","year-left reveal");
+    el(left,"div",String(c.index).padStart(2,"0"),"year-mark");
+    el(left,"small","✦　"+c.era_label+"　/　"+c.subtitle);
+    el(left,"h2",c.title);
+    el(left,"p",c.prose,"year-prose");
+    if(c.screenshots&&c.screenshots.length) {
+      const photos=el(left,"div","","year-photos");
+      for(const pic of c.screenshots) {
+        const b=btn(photos,"",()=>openPhoto(pic));
+        const img=el(b,"img");
+        img.src=pic.rel_path;img.alt=pic.caption||pic.filename;img.loading="lazy";
+        el(b,"span",(pic.date_label?pic.date_label+" · ":"")+(pic.caption||pic.filename));
+      }
+    }
+    const right=el(lay,"div","","story-timeline story-scroll reveal");
+    renderEventList(right,c.events);
+  }
+
+  // Slide Farm: Interactive SVG Farm Atlas
+  {
+    const inner=addSlide(t("农场航拍","Farm"),"summer","story-farm");
+    const hd=el(inner,"div","","reveal");
+    el(hd,"small",t("✦　农场俯瞰画卷　·　点击建筑查看动物花名册","✦　FARM ATLAS　·　SELECT ANY BUILDING TO INSPECT"));
+    el(hd,"h2",m.world_name+" · "+farm.farm_type_label);
+    const body=el(inner,"div","","reveal");
+    renderFarmWidget(body,false);
+  }
+
+  // Slide Kinship: Midnight Starry Constellation
+  {
+    const inner=addSlide(t("星夜羁绊","Kinship"),"night","story-sky");
+    const hd=el(inner,"div","","reveal");
+    const topFriend=book.relationships[0];
+    el(hd,"small",t("✦　鹈鹕镇羁绊星图　·　共结识 "+book.relationships.length+" 位村民","✦　CONSTELLATIONS OF KINSHIP　·　"+book.relationships.length+" VILLAGERS"));
+    el(hd,"h2",topFriend?t("最亲近的名字，是"+topFriend.display_name,"Closest in town: "+topFriend.display_name):t("鹈鹕镇羁绊星图","Constellations of kinship"));
+    const body=el(inner,"div","","reveal");
+    renderSkyWidget(body,false);
+  }
+
+  // Slide Craft & Companions
+  {
+    const inner=addSlide(t("生灵与匠心","Craft"),"winter","slide-craft");
+    const hd=el(inner,"div","","reveal");
+    el(hd,"small",t("✦　五项全能与农场生灵录","✦　SKILLS, COMMUNITY & COMPANIONS"));
+    el(hd,"h2",t("日复一日的耕耘与陪伴","Daily craft & living company"));
+    const top=el(inner,"div","","craft-top reveal");
+    const leftCol=el(top,"div");
+    const skills=el(leftCol,"div","","craft-skills");
+    for(const a of book.skills) {
+      const cell=el(skills,"div","","panel");
+      el(cell,"b",a.name+" "+a.level+(a.mastered?" ✦":""));
+      meter(cell,a.level,a.max_level);
+      el(cell,"small",a.professions.join(" · ")||a.xp+" XP");
+    }
+    const cc=book.community_center||{};
+    const ccWrap=el(leftCol,"div");
+    ccWrap.style.marginTop="12px";
+    tags(ccWrap,f.route==="joja"?cc.joja:Object.entries(cc.rooms||{}).map(([k,v],i)=>(v?"✓ ":"○ ")+(zh?["锅炉房","工艺室","茶水间","鱼缸","布告栏","金库"][i]:k.slice(2))));
+    renderRings(top,"craft-rings");
+    const fam=el(inner,"div","","reveal");
+    const petsAndKids=[...book.pets,...book.children].map(a=>"★ "+a.name+" · "+(zh?({Cat:"猫",Dog:"狗",Turtle:"龟",Child:"孩子"})[a.species]||a.species:a.species));
+    const chips=el(fam,"div","","mini-chips story-scroll");
+    petsAndKids.forEach(s=>el(chips,"span",s));
+    for(const a of book.animals) el(chips,"span",a.name+" · "+a.display_species+" "+a.hearts.toFixed(1)+"♥");
+  }
+
+  // Final Slide: Collectible Annual Persona Poster Card
+  {
+    const inner=addSlide(t("年度农夫签","Persona"),"autumn","slide-persona");
+    renderPersonaCard(inner,true);
+  }
+
+  // Right-side Dots & Bottom Navigation Pill
+  const dots=el(main,"div","","story-dots");
+  slidesMeta.forEach((meta,i)=>{
+    const d=btn(dots,"",()=>goToSlide(i));
+    d.title=meta.title;
+    d.setAttribute("aria-label",meta.title);
+  });
+  const ctrls=el(main,"div","","story-controls");
+  const prev=btn(ctrls,t("← 上一页","← Prev"),()=>goToSlide(slideIndex-1));
+  prev.id="story-prev";
+  el(ctrls,"span","");
+  const next=btn(ctrls,t("下一页 →","Next →"),()=>goToSlide(slideIndex+1));
+  next.id="story-next";
+
+  if(slideIndex>=slidesMeta.length) slideIndex=0;
+  goToSlide(slideIndex);
+}
+
+/* ====== MODE 2: Collectible Full-Scroll Book Mode (Print-Ready) ====== */
+function renderBookMode() {
+  const s=el(main,"article","","cover");
+  el(s,"small","❦　 "+m.game_name.toUpperCase()+"　 /　 VOL. 01　 ❦");
+  el(s,"h1",m.world_name);
+  el(s,"h3",m.protagonist+"　·　"+m.current_date_label);
+  valley(s);
+  const metrics=el(s,"div","","metrics");
+  for(const [value,name] of [[m.hours_played+" h",t("游玩时光","Time played")],[fmt(m.money_total)+" G",t("累计收益","Lifetime earnings")],[book.chapters.length+t(" 卷"," ch"),t("编年篇章","Chapters")]]) {
+    const cell=el(metrics,"div");
+    el(cell,"b",value);el(cell,"small",name);
+  }
+  tags(s,book.badges);
+  el(s,"p",book.preface,"prose");
+
+  const hist=section("history",t("鹈鹕镇编年史","The Pelican Town annals"),"I",t("编年","Annals"));
+  renderGrowthChart(hist,false);
+  for(const c of book.chapters) {
+    const a=el(hist,"article","","chapter");
+    el(a,"small",c.era_label);
+    el(a,"h3",c.title);
+    el(a,"p",c.prose,"prose");
+    const row=el(a,"div","","columns");
+    renderEventList(row,c.events);
+    const gallery=el(row,"div","","gallery");
+    for(const pic of c.screenshots) {
+      const frame=btn(gallery,"",()=>openPhoto(pic));
+      const img=el(frame,"img");
+      img.src=pic.rel_path;img.alt=pic.caption||pic.filename;img.loading="lazy";
+      el(frame,"span",pic.date_label+"　"+pic.caption);
+    }
+  }
+
+  const fp=section("farm",t("农场航拍图","Farm atlas"),"II",t("农场","Farm"));
+  el(fp,"p",farm.farm_type_label+"　 ·　"+farm.width+" × "+farm.height+"　 ·　"+t("按存档坐标绘制，草地与水岸为示意。","Recorded coordinates with decorative grass and shoreline."));
+  renderFarmWidget(fp,true);
+
+  const pp=section("friends",t("羁绊星图","Constellations of kinship"),"III",t("羁绊","Kinship"));
+  renderSkyWidget(pp,true);
+
+  const lp=section("ledger",t("生灵录与匠心账本","Field notes & craft"),"IV",t("账本","Ledger"));
+  const grid=el(lp,"div","","grid");
   for(const a of book.skills) {
     const cell=el(grid,"div","","panel");
     el(cell,"b",a.name+"　"+a.level+(a.mastered?" ✦ Mastery":""));
@@ -304,25 +570,21 @@ function ledger() {
     el(cell,"p",a.professions.join(" · "));
   }
   const cc=book.community_center;
-  el(s,"h3",f.route==="joja"?t("Joja 发展账单","Joja development"):t("社区中心","Community Center"));
-  tags(s,f.route==="joja"?cc.joja:Object.entries(cc.rooms||{}).map(([k,v],i)=>(v?"✓ ":"○ ")+(zh?["锅炉房","工艺室","茶水间","鱼缸","布告栏","金库"][i]:k.slice(2))));
-  const rings=el(s,"div","","grid");
-  for(const [name,value,max] of [[t("博物馆发现","Museum finds"),book.collection_summary.museum||0,95],[t("矿井","Mines"),Math.min(120,f.deepest_mine),120],[t("估算完美度","Estimated progress"),f.perfection_estimate,100]]) {
-    const cell=el(rings,"div","","ring");
-    const ring=svg(cell,"svg",{viewBox:"0 0 120 112"});
-    for(const color of ["var(--rule)","var(--accent)"]) svg(ring,"circle",{cx:60,cy:56,r:44,fill:"none",stroke:color,"stroke-width":6,pathLength:100,"stroke-dasharray":color==="var(--rule)"?"100 0":Math.min(100,value*100/max)+" 100",transform:"rotate(-90 60 56)"});
-    svg(ring,"text",{x:60,y:61},value+(max===100?"%":" / "+max));el(cell,"b",name);
-  }
-  el(s,"h3",t("家人与牧场名册","Household & herd"));
-  tags(s,[...book.pets,...book.children].map(a=>a.name+" · "+(zh?({Cat:"猫",Dog:"狗",Turtle:"龟",Child:"孩子"})[a.species]||a.species:a.species)+(a.species==="Child"?t(" · 成长阶段 "," · Stage ")+a.age:"")));
-  const animals=el(s,"div","","grid");
+  el(lp,"h3",f.route==="joja"?t("Joja 发展账单","Joja development"):t("社区中心","Community Center"));
+  tags(lp,f.route==="joja"?cc.joja:Object.entries(cc.rooms||{}).map(([k,v],i)=>(v?"✓ ":"○ ")+(zh?["锅炉房","工艺室","茶水间","鱼缸","布告栏","金库"][i]:k.slice(2))));
+  renderRings(lp,"grid");
+  el(lp,"h3",t("家人与牧场名册","Household & herd"));
+  tags(lp,[...book.pets,...book.children].map(a=>a.name+" · "+(zh?({Cat:"猫",Dog:"狗",Turtle:"龟",Child:"孩子"})[a.species]||a.species:a.species)+(a.species==="Child"?t(" · 成长阶段 "," · Stage ")+a.age:"")));
+  const animals=el(lp,"div","","grid");
   for(const a of book.animals) {
     const cell=el(animals,"div","","panel");
     el(cell,"b",a.name+" · "+a.display_species);
     el(cell,"p",a.age_days+t(" 天"," days")+"　"+a.hearts.toFixed(1)+" ♥");
     el(cell,"small",a.home);
   }
+
   const end=section("end",t("尾声与存档考据","Afterword & sources"),"V",t("尾声","Colophon"));
+  if(book.persona&&book.persona.archetype) renderPersonaCard(end,false);
   el(end,"p",book.epilogue,"prose");
   el(end,"small",m.game_name+" "+m.game_version+" · "+m.save_name);
   const table=el(end,"table");
@@ -376,15 +638,73 @@ function ledger() {
   }
   btn(end,t("打印 / 导出 PDF","Print / PDF"),()=>window.print());
 }
+
 function render() {
   main.replaceChildren();$("nav").replaceChildren();$("#tools").replaceChildren();
   document.documentElement.lang=zh?"zh":"en";
-  btn($("#tools"),document.body.dataset.theme==="midnight"?t("☀ 羊皮","☀ Paper"):t("☾ 星夜","☾ Night"),()=>{
+  document.body.dataset.mode=mode;
+  const tools=$("#tools");
+  btn(tools,mode==="story"?t("📖 长卷典藏","📖 Book view"):t("✦ 沉浸翻页","✦ Story deck"),()=>{
+    mode=mode==="story"?"book":"story";
+    render();
+    if(mode==="book") window.scrollTo(0,0);
+  },mode==="story"?"active":"");
+  btn(tools,document.body.dataset.theme==="midnight"?t("☀ 羊皮","☀ Paper"):t("☾ 星夜","☾ Night"),()=>{
     document.body.dataset.theme=document.body.dataset.theme==="midnight"?"parchment":"midnight";
     render();
   });
-  btn($("#tools"),t("EN","中文"),()=>{zh=!zh;render();});
-  cover();chronicle();mapPage();people();ledger();
+  btn(tools,t("EN","中文"),()=>{zh=!zh;render();});
+  if(mode==="story") renderStoryMode();
+  else renderBookMode();
 }
+
+/* ====== Wheel, Keyboard & Touch Flip Controls (Story Mode) ====== */
+function canInnerScroll(target, deltaY) {
+  let node=target;
+  while(node&&node!==document.body) {
+    if(node.classList&&node.classList.contains("story-scroll")&&node.scrollHeight>node.clientHeight+4) {
+      if(deltaY>0&&node.scrollTop+node.clientHeight<node.scrollHeight-4) return true;
+      if(deltaY<0&&node.scrollTop>4) return true;
+    }
+    node=node.parentElement;
+  }
+  return false;
+}
+window.addEventListener("wheel",e=>{
+  if(mode!=="story"||$("dialog").open||Math.abs(e.deltaY)<18) return;
+  if(canInnerScroll(e.target,e.deltaY)) return;
+  e.preventDefault();
+  const now=Date.now();
+  if(now-wheelLock<460) return;
+  wheelLock=now;
+  goToSlide(slideIndex+(e.deltaY>0?1:-1));
+},{passive:false});
+window.addEventListener("keydown",e=>{
+  if(mode!=="story"||$("dialog").open) return;
+  if(e.target&&["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName)) return;
+  if(e.key==="ArrowDown"||e.key==="ArrowRight"||e.key==="PageDown"||(e.key===" "&&e.target===document.body)) {
+    e.preventDefault();goToSlide(slideIndex+1);
+  } else if(e.key==="ArrowUp"||e.key==="ArrowLeft"||e.key==="PageUp") {
+    e.preventDefault();goToSlide(slideIndex-1);
+  } else if(e.key==="Home") {
+    e.preventDefault();goToSlide(0);
+  } else if(e.key==="End") {
+    e.preventDefault();goToSlide(slidesMeta.length-1);
+  }
+});
+window.addEventListener("touchstart",e=>{
+  if(mode!=="story"||!e.touches.length) return;
+  touchY=e.touches[0].clientY;
+},{passive:true});
+window.addEventListener("touchend",e=>{
+  if(mode!=="story"||touchY===null||!e.changedTouches.length) return;
+  const dy=touchY-e.changedTouches[0].clientY;
+  touchY=null;
+  if(Math.abs(dy)<48||canInnerScroll(e.target,dy)) return;
+  goToSlide(slideIndex+(dy>0?1:-1));
+},{passive:true});
+window.addEventListener("beforeprint",()=>{
+  if(mode==="story") {mode="book";render();}
+});
 $("dialog").onclick=()=>$("dialog").close();
 render();

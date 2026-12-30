@@ -74,6 +74,39 @@ class Saves(unittest.TestCase):
         )
         self.assertEqual(b.farm_map.tiles[0].label, "树液采集器")
 
+    def test_single_save_stratigraphic_chronology(self):
+        xml = b"""<SaveGame xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<player><name>CX</name><farmName>CX1</farmName><money>500000</money><totalMoneyEarned>9028098</totalMoneyEarned>
+<millisecondsPlayed>299199616</millisecondsPlayed><deepestMineLevel>239</deepestMineLevel>
+<mailReceived>
+<string>spring_2_1</string><string>ccDoorUnlock</string><string>spring_11_1</string>
+<string>spring_15_1</string><string>guildMember</string><string>spring_19_1</string>
+<string>summer_14_1</string><string>museum20</string><string>summer_20_1</string>
+<string>winter_12_1</string><string>ccBoilerRoom</string><string>winter_17_1</string>
+<string>spring_6_2</string><string>skullCave</string><string>spring_15_2</string>
+<string>fall_19_2</string><string>ccIsComplete</string><string>winter_5_2</string>
+<string>Visited_Island</string><string>winter_13_2</string>
+<string>hasSeenGrandpaNote</string><string>Island_Resort</string>
+</mailReceived>
+<stats><daysPlayed>269</daysPlayed><stepsTaken>317419</stepsTaken></stats></player>
+<gameVersion>1.5.6</gameVersion><whichFarm>0</whichFarm><year>3</year><currentSeason>summer</currentSeason><dayOfMonth>17</dayOfMonth><goldenWalnutsFound>118</goldenWalnutsFound>
+<locations><GameLocation xsi:type="Farm"><grandpaScore>4</grandpaScore>
+<buildings><Building><buildingType>Deluxe Coop</buildingType><tileX>10</tileX><tileY>10</tileY><tilesWide>6</tilesWide><tilesHigh>3</tilesHigh>
+<indoors><animals><item><key><long>1</long></key><value><FarmAnimal><name>Bubble</name><type>White Chicken</type><age>102</age></FarmAnimal></value></item></animals></indoors>
+</Building></buildings></GameLocation></locations></SaveGame>"""
+        self.path.write_bytes(xml)
+        b = parse_save(self.path, "zh")
+        self.assertEqual([c.index for c in b.chapters], [1, 2, 3])
+        self.assertEqual([c.era_label for c in b.chapters], ["第 1 年", "第 2 年", "第 3 年"])
+        y1_events = {e.id: e.date_label for e in b.chapters[0].events}
+        y2_events = {e.id: e.date_label for e in b.chapters[1].events}
+        y3_events = {e.id: e.date_label for e in b.chapters[2].events}
+        self.assertEqual(y1_events["ccBoilerRoom"], "约 第1年 · 冬 12–17日")
+        self.assertEqual(y2_events["skull"], "约 第2年 · 春 6–15日")
+        self.assertEqual(y2_events["animals-first"], "第2年 · 夏 27日")
+        self.assertEqual(y2_events["island"], "约 第2年 · 冬 5–13日")
+        self.assertEqual(y3_events["evaluation"], "第3年 · 春 1日")
+
     def test_current(self):
         self.path.write_bytes(make_save())
         b = parse_save(self.path)
