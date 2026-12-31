@@ -131,6 +131,18 @@ class Saves(unittest.TestCase):
         self.assertTrue(
             {"小桶", "上古水果", "铱制洒水器"} <= {v.label for v in m.tiles}
         )
+        sb = b.shipping_breakdown
+        self.assertEqual(sb["total_varieties"], 118)
+        self.assertGreater(sb["total_shipped"], 3000)
+        self.assertEqual(sb["categories"][0]["id"], "artisan")
+        self.assertEqual(len(sb["top_items"]), 8)
+        self.assertEqual(sb["top_items"][0]["name_zh"], "果酒")
+        self.assertEqual(sb["top_items"][0]["count"], 1420)
+        self.assertEqual(sb["top_items"][1]["name_zh"], "淡啤酒")
+        self.assertEqual(sb["top_items"][1]["count"], 760)
+        self.assertEqual(
+            sum(c["count"] for c in sb["categories"]), sb["total_shipped"]
+        )
 
     def test_evolution_and_archive(self):
         for i in range(3):

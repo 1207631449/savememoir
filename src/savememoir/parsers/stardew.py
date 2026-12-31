@@ -508,6 +508,71 @@ def read_map(root, book, zh):
     m.height -= m.min_y
 
 
+def read_shipping(player, zh):
+    items = []
+    cat_counts = Counter()
+    cat_varieties = Counter()
+    for k, v in pairs(player, "basicShipped"):
+        raw_id = (
+            get(k, "string") or get(k, "int") or "".join(k.itertext()).strip()
+        ).removeprefix("(O)")
+        qty = number(v.text)
+        if not raw_id or qty <= 0:
+            continue
+        meta = d.SHIPPED_ITEMS.get(raw_id)
+        if meta:
+            en_name, zh_name, cat = meta
+        elif raw_id in d.CROPS:
+            en_name, zh_name = d.CROPS[raw_id]
+            cat = "crops"
+        else:
+            en_name = zh_name = f"Item #{raw_id}"
+            cat = "other"
+        cat_counts[cat] += qty
+        cat_varieties[cat] += 1
+        items.append((raw_id, en_name, zh_name, cat, qty))
+    total = sum(cat_counts.values())
+    if not total:
+        return {}
+    categories = []
+    for cid, cnt in cat_counts.most_common():
+        en_lbl, zh_lbl = d.SHIPPED_CATEGORIES.get(cid, (cid.title(), cid))
+        categories.append(
+            dict(
+                id=cid,
+                label=zh_lbl if zh else en_lbl,
+                label_zh=zh_lbl,
+                label_en=en_lbl,
+                count=cnt,
+                varieties=cat_varieties[cid],
+                pct=round(cnt * 100 / total, 1),
+            )
+        )
+    items.sort(key=lambda x: (-x[4], x[0]))
+    top_items = []
+    for raw_id, en_name, zh_name, cat, qty in items[:8]:
+        en_lbl, zh_lbl = d.SHIPPED_CATEGORIES.get(cat, (cat.title(), cat))
+        top_items.append(
+            dict(
+                id=raw_id,
+                name=zh_name if zh else en_name,
+                name_zh=zh_name,
+                name_en=en_name,
+                category=cat,
+                category_zh=zh_lbl,
+                category_en=en_lbl,
+                count=qty,
+                pct=round(qty * 100 / total, 1),
+            )
+        )
+    return dict(
+        total_shipped=total,
+        total_varieties=len(items),
+        categories=categories,
+        top_items=top_items,
+    )
+
+
 def snapshot(root, filename, lang):
     zh = lang == "zh"
     p = root.find("player")
@@ -602,6 +667,7 @@ def snapshot(root, filename, lang):
         col[key] = len(p.findall(key + "/*"))
     col["museum"] = col["archaeologyFound"] + col["mineralsFound"]
     col["achievement_ids"] = [a.text for a in p.findall("achievements/*")]
+    book.shipping_breakdown = read_shipping(p, zh)
     walnuts = num(root, "goldenWalnutsFound", num(p, "goldenWalnutsFound"))
     stats["goldenWalnutsFound"] = walnuts
     friends = sum(n.hearts >= 8 for n in book.relationships)

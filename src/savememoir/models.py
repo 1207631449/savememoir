@@ -204,6 +204,7 @@ class Memoir(Serializable):
     community_center: dict = field(default_factory=dict)
     stats_summary: dict = field(default_factory=dict)
     collection_summary: dict = field(default_factory=dict)
+    shipping_breakdown: dict = field(default_factory=dict)
     badges: list[str] = field(default_factory=list)
     preface: str = ""
     epilogue: str = ""

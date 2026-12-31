@@ -311,6 +311,88 @@ function renderRings(parent, cls="grid") {
   }
 }
 
+const SHIP_COLORS={artisan:"#ae512f",crops:"#4d8c57",fish:"#3b7d8c",animal:"#d19a41",forage_mining:"#7b6796",other:"#8c8273"};
+
+function renderShippingWidget(parent) {
+  const sb=book.shipping_breakdown;
+  if(!sb||!sb.total_shipped||!sb.categories||!sb.categories.length) return null;
+  const wrap=el(parent,"div","","ship-grid");
+
+  // Left: SVG Donut Chart + Category Legend
+  const left=el(wrap,"article","","panel ship-donut-card");
+  el(left,"h3",t("出货品类占比（按出货箱精确件数）","Shipped share by category (exact counts)"));
+  const donutWrap=el(left,"div","","ship-donut-wrap");
+  const donut=svg(donutWrap,"svg",{viewBox:"0 0 220 220",class:"ship-donut"});
+  svg(donut,"circle",{cx:110,cy:110,r:74,fill:"none",stroke:"var(--rule)","stroke-width":26,opacity:.35});
+  const segs=new Map();
+  let offset=0;
+  for(const cat of sb.categories) {
+    const share=cat.count*100/sb.total_shipped;
+    const color=SHIP_COLORS[cat.id]||SHIP_COLORS.other;
+    const seg=svg(donut,"circle",{
+      cx:110,cy:110,r:74,fill:"none",stroke:color,"stroke-width":26,
+      pathLength:100,"stroke-dasharray":Math.max(.6,share)+" 100",
+      "stroke-dashoffset":-offset,transform:"rotate(-90 110 110)",class:"ship-seg"
+    });
+    const cname=zh?(cat.label_zh||cat.label):(cat.label_en||cat.label);
+    svg(seg,"title",{},cname+" · "+fmt(cat.count)+" ("+cat.pct+"%)");
+    segs.set(cat.id,seg);
+    offset+=share;
+  }
+  const centerNum=svg(donut,"text",{x:110,y:106,class:"ship-total"},fmt(sb.total_shipped));
+  const centerSub=svg(donut,"text",{x:110,y:126,class:"ship-sub"},t("件 · "+sb.total_varieties+" 种","items · "+sb.total_varieties+" types"));
+  const legend=el(donutWrap,"div","","ship-legend");
+  function focusCat(cat) {
+    segs.forEach((node,id)=>node.classList.toggle("dim",Boolean(cat&&id!==cat.id)));
+    if(cat) {
+      centerNum.textContent=cat.pct+"%";
+      centerSub.textContent=(zh?(cat.label_zh||cat.label):(cat.label_en||cat.label))+" · "+fmt(cat.count);
+    } else {
+      centerNum.textContent=fmt(sb.total_shipped);
+      centerSub.textContent=t("件 · "+sb.total_varieties+" 种","items · "+sb.total_varieties+" types");
+    }
+  }
+  for(const cat of sb.categories) {
+    const row=el(legend,"div","","ship-leg-row");
+    const dot=el(row,"span","","ship-dot");
+    dot.style.background=SHIP_COLORS[cat.id]||SHIP_COLORS.other;
+    const cname=zh?(cat.label_zh||cat.label):(cat.label_en||cat.label);
+    el(row,"b",cname);
+    el(row,"span",fmt(cat.count)+t(" 件",""),"ship-leg-cnt");
+    el(row,"strong",cat.pct+"%","ship-leg-pct");
+    row.onmouseenter=()=>focusCat(cat);
+    row.onmouseleave=()=>focusCat(null);
+    const seg=segs.get(cat.id);
+    if(seg) {
+      seg.onmouseenter=()=>focusCat(cat);
+      seg.onmouseleave=()=>focusCat(null);
+    }
+  }
+
+  // Right: Top 8 Shipped Items Horizontal Bar Chart
+  const right=el(wrap,"article","","panel ship-top-card");
+  el(right,"h3",t("王牌出货单品 Top "+(sb.top_items||[]).length,"Top "+(sb.top_items||[]).length+" shipped items"));
+  const bars=el(right,"div","","ship-bars");
+  const top=sb.top_items||[];
+  const maxQty=Math.max(1,...top.map(x=>x.count));
+  top.forEach((item,idx)=>{
+    const row=el(bars,"div","","ship-bar-row");
+    const head=el(row,"div","","ship-bar-head");
+    const leftMeta=el(head,"span","","ship-bar-name");
+    el(leftMeta,"i","#"+(idx+1),"ship-rank");
+    const dot=el(leftMeta,"span","","ship-dot");
+    dot.style.background=SHIP_COLORS[item.category]||SHIP_COLORS.other;
+    el(leftMeta,"b",zh?(item.name_zh||item.name):(item.name_en||item.name));
+    el(leftMeta,"small",zh?(item.category_zh||""):(item.category_en||""),"ship-cat-pill");
+    el(head,"span",fmt(item.count)+t(" 件","")+(" · "+item.pct+"%"),"ship-bar-val");
+    const track=el(row,"div","","ship-track");
+    const fill=el(track,"div","","ship-fill");
+    fill.style.width=Math.max(2,item.count*100/maxQty)+"%";
+    fill.style.background=SHIP_COLORS[item.category]||SHIP_COLORS.other;
+  });
+  return wrap;
+}
+
 function renderPersonaCard(parent, inStory=false) {
   const p=book.persona||{};
   const card=el(parent,"article","","persona-card reveal");
@@ -498,6 +580,19 @@ function renderStoryMode() {
     for(const a of book.animals) el(chips,"span",a.name+" · "+a.display_species+" "+a.hearts.toFixed(1)+"♥");
   }
 
+  // Slide Shipping Breakdown (100% Factual Shipped Donut + Top 8 Items)
+  if(book.shipping_breakdown&&book.shipping_breakdown.total_shipped>0) {
+    const sb=book.shipping_breakdown;
+    const lead=sb.categories[0];
+    const leadName=lead?(zh?(lead.label_zh||lead.label):(lead.label_en||lead.label)):"";
+    const inner=addSlide(t("出货账本","Shipping"),"autumn","slide-shipping");
+    const hd=el(inner,"div","","reveal");
+    el(hd,"small",t("✦　出货箱 100% 精确统计　·　共 "+fmt(sb.total_shipped)+" 件 / "+sb.total_varieties+" 种物品","✦　EXACT SHIPPING BIN LEDGER　·　"+fmt(sb.total_shipped)+" ITEMS / "+sb.total_varieties+" VARIETIES"));
+    el(hd,"h2",lead?t("支柱出货品类："+leadName+"（占 "+lead.pct+"%）","Top category: "+leadName+" ("+lead.pct+"%)"):t("农场出货结构账本","Farm shipping ledger"));
+    const body=el(inner,"div","","reveal");
+    renderShippingWidget(body);
+  }
+
   // Final Slide: Collectible Annual Persona Poster Card
   {
     const inner=addSlide(t("年度农夫签","Persona"),"autumn","slide-persona");
@@ -574,6 +669,10 @@ function renderBookMode() {
   el(lp,"h3",f.route==="joja"?t("Joja 发展账单","Joja development"):t("社区中心","Community Center"));
   tags(lp,f.route==="joja"?cc.joja:Object.entries(cc.rooms||{}).map(([k,v],i)=>(v?"✓ ":"○ ")+(zh?["锅炉房","工艺室","茶水间","鱼缸","布告栏","金库"][i]:k.slice(2))));
   renderRings(lp,"grid");
+  if(book.shipping_breakdown&&book.shipping_breakdown.total_shipped>0) {
+    el(lp,"h3",t("出货品类占比与王牌单品 Top 8","Shipped category share & Top 8 items"));
+    renderShippingWidget(lp);
+  }
   el(lp,"h3",t("家人与牧场名册","Household & herd"));
   tags(lp,[...book.pets,...book.children].map(a=>a.name+" · "+(zh?({Cat:"猫",Dog:"狗",Turtle:"龟",Child:"孩子"})[a.species]||a.species:a.species)+(a.species==="Child"?t(" · 成长阶段 "," · Stage ")+a.age:"")));
   const animals=el(lp,"div","","grid");

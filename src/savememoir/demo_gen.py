@@ -102,8 +102,37 @@ def make_save(year=3):
         )
         if married:
             add(f, "WeddingDate", Year=2, Season="fall", DayOfMonth=14)
+    by_cat = {}
+    for k, (_, _, cat) in d.SHIPPED_ITEMS.items():
+        by_cat.setdefault(cat, []).append(k)
+    interleaved = []
+    idx_c = 0
+    while len(interleaved) < len(d.SHIPPED_ITEMS):
+        added = False
+        for cat in ("artisan", "crops", "fish", "animal", "forage_mining"):
+            arr = by_cat.get(cat, [])
+            if idx_c < len(arr):
+                interleaved.append(arr[idx_c])
+                added = True
+        if not added:
+            break
+        idx_c += 1
+    shipped_pool = interleaved[: [18, 64, 118][i]]
+    shipped_boost = {
+        "348": [2, 180, 1420][i],
+        "303": [1, 95, 760][i],
+        "258": [18, 220, 540][i],
+        "454": [1, 48, 410][i],
+        "276": [1, 145, 390][i],
+        "424": [1, 74, 290][i],
+        "432": [1, 32, 240][i],
+        "430": [1, 42, 185][i],
+        "698": [6, 52, 165][i],
+        "24": [24, 68, 120][i],
+        "72": [2, 18, 46][i],
+    }
     for tag, ids in dict(
-        basicShipped=list(range(100, 100 + [18, 64, 118][i])),
+        basicShipped=shipped_pool,
         fishCaught=list(range(128, 128 + [12, 36, 58][i])),
         archaeologyFound=list(range(96, 96 + [6, 22, 36][i])),
         mineralsFound=list(range(538, 538 + [8, 25, 42][i])),
@@ -111,11 +140,16 @@ def make_save(year=3):
         craftingRecipes=[f"Craft_{n}" for n in range([8, 42, 86][i])],
     ).items():
         group = add(p, tag)
-        for key in ids:
+        for idx_k, key in enumerate(ids):
             if tag in ("fishCaught", "archaeologyFound"):
                 seq = pair(group, str(key), "ArrayOfInt")
                 add(seq, "int", year)
                 add(seq, "int", 20)
+            elif tag == "basicShipped":
+                qty = shipped_boost.get(str(key), max(1, (year * 3) + (idx_k % 7)))
+                if qty <= 0:
+                    qty = 1
+                pair(group, str(key), "int").text = str(qty)
             else:
                 pair(group, str(key), "int").text = str(year)
     achievements = add(p, "achievements")
